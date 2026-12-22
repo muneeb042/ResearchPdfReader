@@ -38,7 +38,7 @@ svg.lucide { width: 17px; height: 17px; stroke-width: 1.7; flex: none; }
 .app.has-library { grid-template-columns: 268px minmax(0, 1fr); }
 .app.has-side { grid-template-columns: minmax(0, 1fr) 344px; }
 .app.has-library.has-side { grid-template-columns: 268px minmax(0, 1fr) 344px; }
-.centre { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.centre { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .centre-body { position: relative; flex: 1; min-height: 0; }
 .scrim { display: none; }
 @media (min-width: 900px) { .icon.only-narrow { display: none; } }
@@ -84,7 +84,7 @@ input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(-
 .toolbar { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); flex: none; }
 .toolbar-group { display: flex; align-items: center; gap: 2px; flex: none; }
 .toolbar-end { margin-left: auto; }
-.toolbar-scroll { display: flex; align-items: center; justify-content: center; gap: 14px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.toolbar-scroll { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .toolbar-scroll > :first-child { margin-left: auto; }
 .toolbar-scroll > :last-child { margin-right: auto; }
 .toolbar-tools { display: flex; align-items: center; gap: 2px; }
@@ -397,6 +397,13 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; backg
 .drop p { font-size: 20px; font-weight: 600; color: var(--accent); }
 
 /* ---- Smaller screens: panels slide over the canvas ---- */
+/* With less room, the tools get a row of their own instead of hiding past the edge. */
+@container (max-width: 940px) {
+  .toolbar:has(.toolbar-scroll) { flex-wrap: wrap; height: auto; gap: 0 10px; }
+  .toolbar-group { height: 46px; }
+  .toolbar-scroll { order: 1; flex: 1 0 100%; width: 100%; height: 44px; border-top: 1px solid var(--line); }
+  .toolbar-scroll .toolbar-group { height: auto; }
+}
 @media (max-width: 1180px) {
   .app.has-library { grid-template-columns: 236px minmax(0, 1fr); }
   .app.has-side { grid-template-columns: minmax(0, 1fr) 312px; }
@@ -409,8 +416,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; backg
   .side { right: 0; width: min(390px, 94vw); }
   .scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgb(24 34 46 / 32%); }
   .only-narrow { margin-left: auto; }
-  .toolbar { gap: 4px; padding: 0 4px; }
-  .toolbar-scroll { justify-content: flex-start; gap: 8px; }
+  .toolbar { padding: 0 4px; }
+  .toolbar-scroll { gap: 8px; }
   .workspace-button { display: none; }
   .home-inner { padding: 20px 12px 60px; }
   .paper-opened, .paper-progress { display: none; }

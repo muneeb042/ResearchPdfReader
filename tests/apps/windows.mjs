@@ -29,6 +29,7 @@ const launch = async () => {
   // Nothing outside the app should open during a test.
   await app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (u) => { globalThis.opened.push(u); }; shell.openPath = async (p) => { globalThis.opened.push(p); return ''; }; });
   const page = await app.firstWindow();
+  page.setDefaultTimeout(12_000);
   const problems = [];
   page.on('pageerror', (e) => problems.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
@@ -56,6 +57,7 @@ await page.getByRole('button', { name: 'Select', exact: true }).click();
 await page.waitForTimeout(400);
 
 step('ask in Claude and bring the answer back');
+if (!(await page.getByRole('tab', { name: 'Assistant' }).isVisible())) await page.getByRole('button', { name: 'Side panel' }).click();
 await page.getByRole('tab', { name: 'Assistant' }).click();
 await page.getByLabel('Question').fill('What happens to visual tokens?');
 await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -111,6 +113,7 @@ await app.close();
 assert.deepEqual(problems, []);
 ({ app, page, problems } = await launch());
 await page.getByLabel('Paper canvas').waitFor({ timeout: 30_000 });
+if (!(await page.getByRole('tab', { name: 'Notes' }).isVisible())) await page.getByRole('button', { name: 'Side panel' }).click();
 await page.getByRole('tab', { name: 'Notes' }).click();
 await page.locator('.entry').first().waitFor();
 await page.waitForTimeout(2000);

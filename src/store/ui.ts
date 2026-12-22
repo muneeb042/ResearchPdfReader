@@ -33,6 +33,9 @@ interface UiState {
 /** Below this width the side panels lie over the canvas instead of beside it. */
 export const isNarrow = () => typeof window !== 'undefined' && window.innerWidth < 900;
 
+/** Below this width there is room beside the paper for one panel, not two. */
+const onePanel = () => typeof window !== 'undefined' && window.innerWidth < 1200;
+
 let nextToast = 1;
 const save = (s: UiState) => {
   if (!isNarrow()) void settings.set('ui', { library: s.library, side: s.side, sideTab: s.sideTab }).catch(() => {});
@@ -47,16 +50,16 @@ export const useUi = create<UiState>((set, get) => ({
   find: false,
   toggleLibrary(open) {
     const library = open ?? !get().library;
-    set({ library, ...(library && isNarrow() ? { side: false } : {}) });
+    set({ library, ...(library && onePanel() ? { side: false } : {}) });
     save(get());
   },
   toggleSide(open) {
     const side = open ?? !get().side;
-    set({ side, ...(side && isNarrow() ? { library: false } : {}) });
+    set({ side, ...(side && onePanel() ? { library: false } : {}) });
     save(get());
   },
   openSide(sideTab) {
-    set({ side: true, sideTab, ...(isNarrow() ? { library: false } : {}) });
+    set({ side: true, sideTab, ...(onePanel() ? { library: false } : {}) });
     save(get());
   },
   show: (dialog) => set({ dialog }),
@@ -70,16 +73,18 @@ export const useUi = create<UiState>((set, get) => ({
   async load() {
     if (isNarrow()) { set({ library: false, side: false }); return; }
     const saved = await settings.get<Pick<UiState, 'library' | 'side' | 'sideTab'>>('ui');
-    if (saved) set(saved);
+    const both = onePanel() && (!saved || (saved.library && saved.side));
+    set({ ...saved, ...(both ? (saved ? { library: false } : { side: false }) : {}) });
   },
 }));
 
 // Turning a tablet or shrinking the window would otherwise leave both panels covering the paper.
 if (typeof window !== 'undefined' && 'addEventListener' in window) {
-  let narrow = isNarrow();
+  const room = () => (isNarrow() ? 0 : onePanel() ? 1 : 2);
+  let last = room();
   window.addEventListener('resize', () => {
-    if (narrow === isNarrow()) return;
-    narrow = !narrow;
+    if (last === room()) return;
+    last = room();
     void useUi.getState().load();
   });
 }
