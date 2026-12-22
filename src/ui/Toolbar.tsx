@@ -7,7 +7,7 @@ import { useWorkspace } from '../store/workspace';
 import { useLibrary } from '../store/library';
 import { useUi } from '../store/ui';
 import {
-  HIGHLIGHTS, INKS, MARKER_WIDTHS, PEN_WIDTHS, useTools, type FingerMode, type Tool, type ToolStyles,
+  COLOR_NAMES, HIGHLIGHTS, INKS, MARKER_WIDTHS, PEN_WIDTHS, useTools, type FingerMode, type Tool, type ToolStyles,
 } from '../store/tools';
 import { NOTE_KINDS, type LayoutMode } from '../model/types';
 import { WorkspaceMenu } from './WorkspaceMenu';
@@ -108,7 +108,7 @@ export function Toolbar() {
 function Swatches({ colors, value, onPick }: { colors: string[]; value: string; onPick(c: string): void }) {
   return (
     <span className="bar-swatches" role="group" aria-label="Colour">
-      {colors.map((c) => <button key={c} className="swatch" style={{ background: c }} aria-label={`Colour ${c}`} aria-pressed={value === c} onClick={() => onPick(c)} />)}
+      {colors.map((c) => <button key={c} className="swatch" style={{ background: c }} aria-label={`Colour ${COLOR_NAMES[c]}`} aria-pressed={value === c} onClick={() => onPick(c)} />)}
       <label className="swatch swatch-custom" title="Any colour" style={colors.includes(value) ? undefined : { background: value }}>
         <input type="color" value={value} aria-label="Custom colour" onChange={(e) => onPick(e.target.value)} />
       </label>

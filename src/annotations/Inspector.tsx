@@ -2,7 +2,7 @@ import { Link2Off, LocateFixed, Trash2 } from 'lucide-react';
 import type { Annotation } from '../model/types';
 import { NOTE_KINDS, type NoteKind } from '../model/types';
 import { useWorkspace } from '../store/workspace';
-import { HIGHLIGHTS, INKS } from '../store/tools';
+import { COLOR_NAMES, HIGHLIGHTS, INKS } from '../store/tools';
 import { setNoteKind } from './NoteKindPicker';
 
 const NAMES = (a: Annotation): string => {
@@ -61,7 +61,7 @@ export function Inspector() {
         : <p className="quiet">Drag the dot above the note onto a passage to link it.</p>)}
       {colored.length > 0 && (
         <div className="row bar-swatches" role="group" aria-label="Colour">
-          {(soft ? HIGHLIGHTS : INKS).map((c) => <button key={c} className="swatch" style={{ background: c }} aria-label={`Colour ${c}`} aria-pressed={colored[0]!.color === c} onClick={() => commit(colored.map((a) => ({ ...a, color: c })))} />)}
+          {(soft ? HIGHLIGHTS : INKS).map((c) => <button key={c} className="swatch" style={{ background: c }} aria-label={`Colour ${COLOR_NAMES[c]}`} aria-pressed={colored[0]!.color === c} onClick={() => commit(colored.map((a) => ({ ...a, color: c })))} />)}
           <label className="swatch swatch-custom" title="Any colour"><input type="color" aria-label="Custom colour" value={colored[0]!.color} onChange={(e) => commit(colored.map((a) => ({ ...a, color: e.target.value })), key)} /></label>
         </div>
       )}

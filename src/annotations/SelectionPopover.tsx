@@ -3,7 +3,7 @@ import { ChevronsUpDown, Copy, MessageSquareText, StickyNote, Strikethrough, Tra
 import { useWorkspace } from '../store/workspace';
 import { useView } from '../store/view';
 import { useLive } from '../canvas/live';
-import { HIGHLIGHTS, INKS, useTools } from '../store/tools';
+import { COLOR_NAMES, HIGHLIGHTS, INKS, useTools } from '../store/tools';
 import { useAssistant } from '../store/assistant';
 import { useUi } from '../store/ui';
 import { expandRange, type Granularity } from '../pdf/text';
@@ -59,7 +59,7 @@ function TextBar() {
   return (
     <div className="bar" style={place} data-interactive role="toolbar" aria-label="Selected text">
       <span className="bar-swatches">
-        {HIGHLIGHTS.slice(0, 5).map((c) => <button key={c} className="swatch" style={{ background: c }} title="Highlight" aria-label={`Highlight ${c}`} aria-pressed={markup.color === c} onClick={() => highlight(c)} />)}
+        {HIGHLIGHTS.slice(0, 5).map((c) => <button key={c} className="swatch" style={{ background: c }} title="Highlight" aria-label={`Highlight ${COLOR_NAMES[c]}`} aria-pressed={markup.color === c} onClick={() => highlight(c)} />)}
       </span>
       <i className="bar-line" />
       <button className="icon" title="Underline (U)" onClick={() => markSelection('underline', INKS[3]!)}><Underline /></button>
@@ -113,7 +113,7 @@ function ItemBar() {
       {items.some((a) => a.type !== 'note') && (
         <>
           <span className="bar-swatches">
-            {colors.slice(0, 5).map((c) => <button key={c} className="swatch" style={{ background: c }} title="Colour" aria-label={`Colour ${c}`} aria-pressed={items[0]!.color === c} onClick={() => recolor(c)} />)}
+            {colors.slice(0, 5).map((c) => <button key={c} className="swatch" style={{ background: c }} title="Colour" aria-label={`Colour ${COLOR_NAMES[c]}`} aria-pressed={items[0]!.color === c} onClick={() => recolor(c)} />)}
           </span>
           <i className="bar-line" />
         </>

@@ -20,6 +20,10 @@ export interface ToolStyles {
 }
 
 export const INKS = ['#1b1f24', '#1f3a5f', '#1d6fb8', '#c0392b', '#2f7d4f', '#7a4fa3', '#c77700'];
+export const COLOR_NAMES: Record<string, string> = {
+  '#1b1f24': 'Black', '#1f3a5f': 'Navy', '#1d6fb8': 'Blue', '#c0392b': 'Red', '#2f7d4f': 'Green', '#7a4fa3': 'Purple', '#c77700': 'Orange',
+  '#ffe066': 'Yellow', '#b2ebc1': 'Mint', '#aed9ff': 'Sky', '#ffc2d1': 'Pink', '#e0c8ff': 'Lilac', '#ffd09b': 'Peach',
+};
 export const HIGHLIGHTS = ['#ffe066', '#b2ebc1', '#aed9ff', '#ffc2d1', '#e0c8ff', '#ffd09b'];
 export const PEN_WIDTHS = [0.8, 1.4, 2.4, 4];
 export const MARKER_WIDTHS = [8, 13, 20];

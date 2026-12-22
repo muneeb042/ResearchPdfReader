@@ -97,6 +97,7 @@ export const annotations = {
 export const messages = {
   forWorkspace: async (workspaceId: Id) => (await db.messages.where({ workspaceId }).toArray()).sort((a, b) => a.createdAt - b.createdAt),
   put: (message: ChatMessage) => db.messages.put(message),
+  remove: (id: Id) => db.messages.delete(id),
   clear: (workspaceId: Id) => db.messages.where({ workspaceId }).delete(),
 };
 

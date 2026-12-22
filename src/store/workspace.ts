@@ -465,6 +465,16 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       if (editing === id) return;
       set({ editing: id });
       const left = editing ? annotations.get(editing) : undefined;
+      // Bring the whole box into view, so nobody types behind a panel.
+      const box = id && annotations.get(id) ? worldBounds(annotations.get(id)!, get().layout) : null;
+      if (box) {
+        const v = useView.getState();
+        const seen = visibleWorld(v, v.stage);
+        const pad = 24 / v.zoom, foot = 72 / v.zoom;
+        const x = Math.min(box.x - pad, Math.max(seen.x, box.x + box.w + pad - seen.w));
+        const y = Math.min(box.y - pad, Math.max(seen.y, box.y + box.h + foot - seen.h));
+        if (x !== seen.x || y !== seen.y) v.animateTo({ x, y, zoom: v.zoom });
+      }
       if (left && ((left.type === 'text' && !left.text.trim()) || (left.type === 'math' && !left.latex.trim()))) get().discard(left.id);
     },
 

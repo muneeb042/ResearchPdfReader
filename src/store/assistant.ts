@@ -138,6 +138,8 @@ export const useAssistant = create<AssistantState>((set, get) => {
       const at = messages.indexOf(message);
       const earlier = messages.slice(0, at).filter((m) => m.state !== 'error');
       if (earlier.at(-1)?.role !== 'user') return;
+      set({ messages: messages.filter((m) => m !== message) });
+      await store.remove(message.id).catch(() => {});
       await answer(earlier);
     },
     stop: () => abort?.abort(),
