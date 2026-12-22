@@ -7,6 +7,7 @@ import { useUi, type Dialog } from '../store/ui';
 import { useLibrary } from '../store/library';
 import { useWorkspace } from '../store/workspace';
 import { useAssistant } from '../store/assistant';
+import { shell } from '../platform/shell';
 import { SHORTCUTS } from './keyboard';
 import { copyText, download, safeName } from './clipboard';
 
@@ -98,7 +99,7 @@ function ExportDialog() {
       if (!data) throw new Error('This paper’s file is missing from storage.');
       const { exportPdf } = await load(import('../export/pdf'));
       const bytes = await exportPdf({ data, doc: session.doc, paper, annotations: [...useWorkspace.getState().annotations.values()] }, { flatten: style === 'flat', margins });
-      download(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), `${safeName(paper.title)} (annotated).pdf`);
+      await download(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), `${safeName(paper.title)} (annotated).pdf`);
       close();
     } catch (e) {
       console.error(e);
@@ -127,7 +128,7 @@ function ExportDialog() {
         <h3>Notes as Markdown</h3>
         {talk && <label className="choice"><input type="checkbox" checked={chat} onChange={(e) => setChat(e.target.checked)} /><span>Include the conversation with the assistant</span></label>}
         <div className="button-row">
-          <button className="button" onClick={() => void withMarkdown((text) => { download(new Blob([text], { type: 'text/markdown' }), `${safeName(paper.title)}.md`); close(); })}>Save .md file</button>
+          <button className="button" onClick={() => void withMarkdown(async (text) => { await download(new Blob([text], { type: 'text/markdown' }), `${safeName(paper.title)}.md`); close(); })}>Save .md file</button>
           <button className="button" onClick={() => void withMarkdown((text) => copyText(text, 'Notes copied'))}>Copy</button>
         </div>
       </section>
@@ -145,14 +146,14 @@ function BackupDialog() {
   };
   return (
     <Modal title="Back up or restore">
-      <p>Your papers and notes are stored in this browser, on this device. A backup is one file with all of them. Keep one somewhere safe, or restore it on another device to carry on there.</p>
+      <p>{shell() ? `Your papers and notes are stored on this device. Each paper is also kept as ordinary files in ${shell()!.folderName}.` : 'Your papers and notes are stored in this browser, on this device.'} A backup is one file with all of them. Keep one somewhere safe, or restore it on another device to carry on there.</p>
       {error && <p className="answer-error" role="alert">{error}</p>}
       <footer className="footer-split">
         <button className="button" disabled={state !== 'idle'} onClick={() => field.current?.click()}>{state === 'restoring' ? 'Restoring…' : 'Restore a backup'}</button>
         <button className="button button-primary" disabled={state !== 'idle'} onClick={() => void run('saving', async () => {
           await useWorkspace.getState().flushAll();
           const { makeBackup } = await load(import('../export/backup'));
-          download(await makeBackup(), `marginalia-backup-${new Date().toISOString().slice(0, 10)}.zip`);
+          await download(await makeBackup(), `marginalia-backup-${new Date().toISOString().slice(0, 10)}.zip`);
         })}>{state === 'saving' ? 'Packing…' : 'Save a backup'}</button>
       </footer>
       <p className="quiet">Restoring only adds. Nothing already here is removed.</p>

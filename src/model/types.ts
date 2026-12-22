@@ -173,6 +173,8 @@ export interface ChatMessage {
   pagesSent?: number[];
   state: 'done' | 'stopped' | 'error';
   error?: string;
+  /** Asked in the reader's own Claude or Gemini; the answer is pasted back. */
+  handoff?: 'claude' | 'gemini';
 }
 
 export const NOTE_KINDS: { kind: NoteKind; label: string; color: string }[] = [

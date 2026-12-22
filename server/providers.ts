@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import type { AiEvent, AiRequest, AiTurn } from '../src/ai/protocol.js';
 import type { AiConfig } from './config.js';
-import { systemPrompt, turnText } from './prompt.js';
+import { systemPrompt, turnText } from '../src/ai/prompt.js';
 
 const parseImage = (dataUrl: string) => {
   const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);

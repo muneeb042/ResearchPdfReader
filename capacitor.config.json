@@ -1,0 +1,6 @@
+{
+  "appId": "app.marginalia.reader",
+  "appName": "Marginalia",
+  "webDir": "dist",
+  "ios": { "contentInset": "never", "backgroundColor": "#ffffff", "scrollEnabled": false }
+}

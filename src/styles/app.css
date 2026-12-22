@@ -34,7 +34,7 @@ svg.lucide { width: 17px; height: 17px; stroke-width: 1.7; flex: none; }
 .katex { font-size: 1.1em; }
 
 /* ---- Frame ---- */
-.app { display: grid; grid-template-columns: minmax(0, 1fr); height: 100dvh; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr); height: 100dvh; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--surface); }
 .app.has-library { grid-template-columns: 268px minmax(0, 1fr); }
 .app.has-side { grid-template-columns: minmax(0, 1fr) 344px; }
 .app.has-library.has-side { grid-template-columns: 268px minmax(0, 1fr) 344px; }
@@ -339,6 +339,17 @@ code, kbd { font-family: "IBM Plex Mono", monospace; font-size: .92em; }
 .chip img { display: block; max-width: 130px; max-height: 60px; }
 .chip .icon { width: 24px; height: 24px; }
 .chip svg.lucide { width: 13px; height: 13px; }
+.where { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 14px 0; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); flex: none; }
+.where > label { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.where select { padding: 3px 4px; border: 0; background: none; color: var(--ink); font-weight: 500; }
+.where p { width: 100%; }
+.where + .composer { border-top: 0; padding-top: 6px; }
+.waiting { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin: 14px 16px; font-size: 13.5px; color: var(--ink-2); }
+.waiting .field { width: 100%; }
+.waiting-more { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.waiting-more button { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; font-size: 13px; color: var(--accent); }
+.waiting-more button:hover { text-decoration: underline; }
+.waiting svg.lucide { width: 15px; height: 15px; }
 .composer { padding: 10px 12px 12px; border-top: 1px solid var(--line); flex: none; }
 .composer .starters { margin: 0 0 8px; }
 .composer textarea { width: 100%; max-height: 180px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); resize: none; field-sizing: content; }
@@ -393,7 +404,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; backg
 }
 @media (max-width: 899px) {
   .app.has-library, .app.has-side, .app.has-library.has-side { grid-template-columns: minmax(0, 1fr); }
-  .library, .side { position: fixed; top: 0; bottom: 0; z-index: 30; width: min(330px, 88vw); box-shadow: var(--shadow); }
+  .library, .side { position: fixed; top: 0; bottom: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); z-index: 30; width: min(330px, 88vw); box-shadow: var(--shadow); }
   .library { left: 0; }
   .side { right: 0; width: min(390px, 94vw); }
   .scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgb(24 34 46 / 32%); }

@@ -1,15 +1,67 @@
 name: Apps
 on:
   push:
-    branches: [apps]
+    branches: [main, apps]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  probe:
-    strategy: { matrix: { os: [windows-latest, macos-latest] } }
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
     steps:
-      - run: node -v && npm -v
-      - if: runner.os == 'macOS'
-        run: xcodebuild -version && xcrun simctl list devices available | grep -i ipad
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run desktop:installer
+      - run: node tests/apps/windows.mjs release/win-unpacked/Marginalia.exe
+      - name: Install it and check that it starts
+        shell: pwsh
+        run: |
+          Start-Process -Wait release/Marginalia-Setup.exe -ArgumentList '/S'
+          node tests/apps/windows.mjs "$env:LOCALAPPDATA/Programs/Marginalia/Marginalia.exe"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-pictures, path: test-output/*.png, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: Marginalia for Windows, path: release/Marginalia-Setup.exe }
+
+  ipad:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run ipad:prepare
+      - name: Make a library to read
+        run: |
+          SEED_DIR="$PWD/seed" npx vitest run tests/folder.test.ts -t 'ordinary files'
+          for d in seed/*/; do node -e "const fs=require('fs');fs.writeFileSync(process.argv[1]+'id.txt',JSON.parse(fs.readFileSync(process.argv[1]+'marginalia.json')).paper.id)" "$d"; done
+      - name: Build for the iPad
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphoneos -configuration Release -derivedDataPath out/device CODE_SIGNING_ALLOWED=NO -quiet build
+          mkdir -p out/Payload && cp -R out/device/Build/Products/Release-iphoneos/App.app out/Payload/
+          (cd out && zip -qry Marginalia-unsigned.ipa Payload)
+      - name: Use it on a simulated iPad
+        run: |
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          ruby tests/apps/add-ios-test.rb
+          ID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;console.log(Object.entries(d).filter(([k])=>k.includes('iOS')).flatMap(([,v])=>v).filter(x=>x.name.includes('iPad')).at(-1).udid)")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID"
+          xcodebuild -project ios/App/App.xcodeproj -scheme Reading -destination "id=$ID" -derivedDataPath out/sim CODE_SIGNING_ALLOWED=NO -quiet build-for-testing
+          xcrun simctl install "$ID" out/sim/Build/Products/Debug-iphonesimulator/App.app
+          DATA=$(xcrun simctl get_app_container "$ID" app.marginalia.reader data)
+          mkdir -p "$DATA/Documents" && cp -R seed/* "$DATA/Documents/"
+          xcodebuild -project ios/App/App.xcodeproj -scheme Reading -destination "id=$ID" -derivedDataPath out/sim -resultBundlePath out/result.xcresult CODE_SIGNING_ALLOWED=NO test-without-building || FAILED=1
+          mkdir -p test-output && xcrun xcresulttool export attachments --path out/result.xcresult --output-path test-output || true
+          DATA=$(xcrun simctl get_app_container "$ID" app.marginalia.reader data); ls -R "$DATA/Documents"
+          node -e "const fs=require('fs');const d=process.argv[1]+'/Documents/';for(const n of fs.readdirSync(d)){const f=d+n+'/marginalia.json';if(fs.existsSync(f))console.log('Saved:',JSON.parse(fs.readFileSync(f)).annotations.map(a=>a.type).join(', '))}" "$DATA"
+          exit ${FAILED:-0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ipad-pictures, path: test-output, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: Marginalia for iPad (unsigned), path: out/Marginalia-unsigned.ipa }

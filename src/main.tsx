@@ -7,8 +7,9 @@ import '@fontsource/ibm-plex-mono/400.css';
 import 'katex/dist/katex.min.css';
 import './styles/app.css';
 import { App } from './App';
-import { guardAgainstLoss, start } from './startup';
+import { guardAgainstLoss, keepForOffline, start } from './startup';
 
 guardAgainstLoss();
 void start();
+keepForOffline();
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

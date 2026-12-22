@@ -25,6 +25,7 @@ beforeEach(async () => {
   await useWorkspace.getState().openPaper(paperId);
   await vi.waitFor(() => { expect(useWorkspace.getState().text).not.toBeNull(); expect(a().workspaceId).not.toBeNull(); }, { timeout: 10_000 });
   await a().check();
+  a().setVia('here');
 });
 afterEach(async () => {
   await useWorkspace.getState().closePaper(paperId);
@@ -81,4 +82,26 @@ it('stops when told to and keeps what was written', async () => {
   a().stop();
   await sending;
   expect(a().messages.at(-1)).toMatchObject({ text: 'partial', state: 'stopped' });
+});
+
+it('hands a question to the reader’s own Claude or Gemini and files the answer that comes back', async () => {
+  let copied = '';
+  const opened: string[] = [];
+  vi.stubGlobal('navigator', { clipboard: { writeText: async (t: string) => { copied = t; } } });
+  vi.stubGlobal('window', { open: (url: string) => { opened.push(url); return null; } });
+  a().setVia('gemini');
+  a().addContext({ id: 'c1', kind: 'text', page: 1, text: 'chosen words' });
+  await a().send('What does this mean?');
+  expect(opened).toEqual(['https://gemini.google.com/app']);
+  for (const part of ['chosen words', 'What does this mean?', '<page n="6">', 'short exact quote']) expect(copied).toContain(part);
+  expect(seen).toHaveLength(0);
+  const waiting = a().messages.at(-1)!;
+  expect(waiting).toMatchObject({ role: 'user', handoff: 'gemini' });
+  expect(await a().receive(waiting, copied)).toBe(false);
+  expect(await a().receive(waiting, ' It means this [p. 2]. ')).toBe(true);
+  expect(a().messages.at(-1)).toMatchObject({ role: 'assistant', text: 'It means this [p. 2].', model: 'Pasted from Gemini' });
+  // A follow-up carries the talk so far.
+  await a().send('And then?');
+  expect(copied).toContain('It means this [p. 2].');
+  expect(await db.messages.count()).toBe(3);
 });

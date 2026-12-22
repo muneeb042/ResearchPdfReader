@@ -1,0 +1,16 @@
+appId: app.marginalia.reader
+productName: Marginalia
+directories: { output: release, buildResources: build }
+# Everything is bundled, so no packages go along.
+files: [dist/**, dist-electron/**, package.json, "!node_modules/**"]
+extraResources: [{ from: build/marginalia.mcpb, to: marginalia.mcpb }]
+electronLanguages: [en-US]
+win:
+  icon: build/icon.png
+  target: [{ target: nsis, arch: [x64] }]
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Marginalia-Setup.${ext}
+  # Papers and notes stay when the app is removed.
+  deleteAppDataOnUninstall: false

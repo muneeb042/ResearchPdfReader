@@ -7,3 +7,12 @@ public/pdfjs
 *.log
 .vercel
 test-output
+dist-electron
+build
+release
+ios/App/App/public
+ios/App/build
+ios/App/DerivedData
+ios/App/Pods
+seed
+out
