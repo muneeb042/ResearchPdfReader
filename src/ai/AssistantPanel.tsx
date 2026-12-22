@@ -161,7 +161,7 @@ function KeyForm() {
       try { await shell()!.saveKey!(provider, key); setKey(''); await useAssistant.getState().check(); } catch { setError('The key could not be saved.'); }
     }}>
       <h3>Get answers in this panel</h3>
-      <p>Claude and Google let you sign in to their own apps only. For answers here they ask for a key instead.</p>
+      <p>Your Claude or Gemini plan works only in their own apps. For answers here they ask for a key instead.</p>
       <label className="stack">Model<select className="field" value={provider} onChange={(e) => setProvider(e.target.value as KeyProvider)}><option value="gemini">Gemini, has a free tier</option><option value="anthropic">Claude, billed apart from a Claude plan</option></select></label>
       <p><a href={page.url} target="_blank" rel="noreferrer">Sign in to {page.label}</a>, create a key and paste it here.</p>
       <input className="field" type="password" autoComplete="off" value={key} aria-label={`${page.name} key`} onChange={(e) => setKey(e.target.value)} />

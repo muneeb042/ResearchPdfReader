@@ -2,7 +2,7 @@ import type { AiRequest } from './protocol';
 import { ANSWER_RULES, systemPrompt, turnText } from './prompt';
 
 /**
- * Claude and Google let people sign in to their own apps only, not to other apps. So the
+ * A Claude or Gemini plan can't be used from another app, even where signing in is offered. So the
  * question goes to the reader's own Claude or Gemini, where they are already signed in,
  * and the answer comes back by copy and paste to be checked against the paper.
  */

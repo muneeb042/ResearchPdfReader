@@ -37,7 +37,7 @@ Open <http://127.0.0.1:8787> and drop a PDF on the window. To work on the code, 
 
 ### With your normal sign-in
 
-Anthropic and Google let people sign in to their own apps only, so no other app may offer that sign-in. Marginalia hands the question over instead:
+Your Claude or Gemini plan works only in Anthropic's and Google's own apps. [Sign in with Claude](https://support.claude.com/en/articles/19079089-use-your-claude-account-to-sign-in-to-other-apps) tells another app who you are, but doesn't let it use your plan or run Claude for you. So Marginalia hands the question over instead:
 
 1. Choose **in my Claude** or **in my Gemini**, and ask. Your question, the passage you selected and the paper's text are copied, and Claude or Gemini opens.
 2. Paste it there and copy the answer.
