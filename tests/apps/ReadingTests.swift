@@ -19,7 +19,8 @@ final class ReadingTests: XCTestCase {
         paper.tap()
         let notes = app.webViews.staticTexts["Why this ratio?"].firstMatch
         XCTAssertTrue(notes.waitForExistence(timeout: 40), "The paper opens with its note")
-        let pen = app.webViews.buttons["Pen"].firstMatch
+        shot(app, "ipad-opened")
+        let pen = app.webViews.descendants(matching: .any)["Pen"].firstMatch
         XCTAssertTrue(pen.waitForExistence(timeout: 20))
         pen.tap()
         let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.55))
@@ -29,7 +30,7 @@ final class ReadingTests: XCTestCase {
         shot(app, "ipad-reading")
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.webViews.buttons["Pen"].firstMatch.waitForExistence(timeout: 40), "The paper is open again")
+        XCTAssertTrue(app.webViews.descendants(matching: .any)["Pen"].firstMatch.waitForExistence(timeout: 40), "The paper is open again")
         sleep(4)
         shot(app, "ipad-reopened")
     }
