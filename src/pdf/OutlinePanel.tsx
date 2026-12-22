@@ -17,7 +17,9 @@ async function readBookmarks(doc: PDFDocumentProxy): Promise<Entry[]> {
         if (dest) {
           const index = typeof dest[0] === 'number' ? dest[0] : await doc.getPageIndex(dest[0]);
           const viewport = (await doc.getPage(index + 1)).getViewport({ scale: 1 });
-          const top = typeof dest[3] === 'number' ? viewport.convertToViewportPoint(0, dest[3])[1]! : 0;
+          // XYZ keeps its height in the fourth place, FitH and FitBH in the third.
+          const height = (dest as unknown[])[/^FitB?H$/.test((dest[1] as { name: string }).name) ? 2 : 3];
+          const top = typeof height === 'number' ? viewport.convertToViewportPoint(0, height)[1]! : 0;
           out.push({ title: node.title, level, page: index, y: Math.max(0, top) });
         }
       } catch { /* A broken bookmark is skipped; the rest still work. */ }
