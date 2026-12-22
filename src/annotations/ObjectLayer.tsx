@@ -17,7 +17,9 @@ export function ObjectLayer() {
 
   useLayoutEffect(() => {
     const apply = (v: { x: number; y: number; zoom: number }) => {
-      if (world.current) world.current.style.transform = `translate(${-v.x * v.zoom}px, ${-v.y * v.zoom}px) scale(${v.zoom})`;
+      if (!world.current) return;
+      world.current.style.transform = `translate(${-v.x * v.zoom}px, ${-v.y * v.zoom}px) scale(${v.zoom})`;
+      world.current.style.setProperty('--unzoom', String(1 / v.zoom));
     };
     apply(useView.getState());
     let frame = 0;

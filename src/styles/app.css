@@ -159,7 +159,7 @@ output { font: 12px "IBM Plex Mono", monospace; color: var(--ink-2); min-width: 
 .formula-view .katex-display { margin: 0; }
 .formula.is-editing .formula-view { outline: 1px solid var(--focus); background: rgb(255 255 255 / 80%); }
 .formula-raw { font-size: .8em; color: var(--danger); }
-.formula-editor { position: absolute; left: 0; z-index: 5; width: 250px; padding: 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); font-size: 11px; color: var(--ink); }
+.formula-editor { transform: scale(var(--unzoom, 1)); transform-origin: 0 0; position: absolute; left: 0; z-index: 5; width: 250px; padding: 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); font-size: 11px; color: var(--ink); }
 .formula-editor textarea { width: 100%; padding: 5px 6px; border: 1px solid var(--line); border-radius: 4px; font: 10.5px/1.45 "IBM Plex Mono", monospace; resize: vertical; user-select: text; -webkit-user-select: text; }
 .formula-keys { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; margin-top: 5px; }
 .formula-keys button { display: grid; place-items: center; height: 24px; border-radius: 4px; font-size: 9.5px; overflow: hidden; }
@@ -414,3 +414,4 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; backg
   .swatch { width: 24px; height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+.modal .answer-error { margin-top: 10px; }

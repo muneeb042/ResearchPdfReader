@@ -1,3 +1,4 @@
+import { load } from './load';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import type { Paper } from '../model/types';
@@ -95,7 +96,7 @@ function ExportDialog() {
     try {
       const data = await files.get(paper.id);
       if (!data) throw new Error('This paper’s file is missing from storage.');
-      const { exportPdf } = await import('../export/pdf');
+      const { exportPdf } = await load(import('../export/pdf'));
       const bytes = await exportPdf({ data, doc: session.doc, paper, annotations: [...useWorkspace.getState().annotations.values()] }, { flatten: style === 'flat', margins });
       download(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), `${safeName(paper.title)} (annotated).pdf`);
       close();
@@ -105,7 +106,7 @@ function ExportDialog() {
     } finally { setBusy(false); }
   };
   const markdown = async () => {
-    const { exportMarkdown } = await import('../export/markdown');
+    const { exportMarkdown } = await load(import('../export/markdown'));
     const w = useWorkspace.getState();
     return exportMarkdown({ paper, workspace: session.workspace.name, annotations: [...w.annotations.values()], text: w.text, ...(chat ? { messages: useAssistant.getState().messages } : {}) });
   };
@@ -149,7 +150,7 @@ function BackupDialog() {
         <button className="button" disabled={state !== 'idle'} onClick={() => field.current?.click()}>{state === 'restoring' ? 'Restoring…' : 'Restore a backup'}</button>
         <button className="button button-primary" disabled={state !== 'idle'} onClick={() => void run('saving', async () => {
           await useWorkspace.getState().flushAll();
-          const { makeBackup } = await import('../export/backup');
+          const { makeBackup } = await load(import('../export/backup'));
           download(await makeBackup(), `marginalia-backup-${new Date().toISOString().slice(0, 10)}.zip`);
         })}>{state === 'saving' ? 'Packing…' : 'Save a backup'}</button>
       </footer>
@@ -158,7 +159,7 @@ function BackupDialog() {
         const file = e.target.files?.[0];
         e.target.value = '';
         if (file) void run('restoring', async () => {
-          const { restoreBackup } = await import('../export/backup');
+          const { restoreBackup } = await load(import('../export/backup'));
           await useWorkspace.getState().goHome();
           const r = await restoreBackup(file);
           await useLibrary.getState().load();
