@@ -20,6 +20,7 @@ jobs:
         shell: pwsh
         run: |
           Start-Process -Wait release/Marginalia-Setup.exe -ArgumentList '/S'
+          Get-ChildItem "$env:LOCALAPPDATA/Programs"
           node tests/apps/windows.mjs "$env:LOCALAPPDATA/Programs/Marginalia/Marginalia.exe"
       - run: node tests/apps/print-pictures.mjs
         if: always()

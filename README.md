@@ -2,9 +2,26 @@
 
 Read, mark up and question research papers on an open canvas. Papers sit on a wide desk, so you can write beside a paragraph, across two pages or anywhere around them, and every mark stays attached to its page.
 
-## Run it
+## Get the app
 
-You need [Node.js](https://nodejs.org) 20.19 or newer.
+### Windows
+
+Open the newest green run under [Actions, Apps](https://github.com/muneeb042/ResearchPdfReader/actions/workflows/apps.yml), sign in to GitHub, and download **Marginalia for Windows** at the foot of the page. Unzip it and run `Marginalia-Setup.exe`.
+
+The installer isn't signed with a paid certificate, so Windows warns about an unknown publisher the first time. Choose **More info**, then **Run anyway**.
+
+To build it yourself on Windows, with [Node.js](https://nodejs.org) 24: `npm install`, then `npm run desktop:installer`. The installer lands in `release`.
+
+### iPad
+
+There are two ways, and both keep papers on the iPad.
+
+- **From the Home Screen, free:** open the hosted copy in Safari, tap **Share**, then **Add to Home Screen**. It opens full screen and works offline.
+- **As a native app:** it also keeps each paper as files you can see in the Files app. Apple only runs apps signed by an Apple account, so this needs a Mac with Xcode. Run `npm install` and `npm run ipad:prepare`, open `ios/App/App.xcodeproj`, choose your team under **Signing**, and run it on the iPad. With a free Apple account it has to be installed again every 7 days. TestFlight and the App Store need the paid Apple Developer Program. The build under Actions makes an unsigned copy for people who sign apps with other tools.
+
+### In a browser
+
+You need Node.js 20.19 or newer.
 
 ```sh
 git clone https://github.com/muneeb042/ResearchPdfReader.git
@@ -14,27 +31,36 @@ npm run build
 npm start
 ```
 
-Open <http://127.0.0.1:8787> and drop a PDF on the window.
+Open <http://127.0.0.1:8787> and drop a PDF on the window. To work on the code, run `npm run dev` instead and open <http://localhost:5173>.
 
-To work on the code, run `npm run dev` instead and open <http://localhost:5173>.
+## Ask Claude or Gemini
 
-## Turn on the assistant
+### With your normal sign-in
 
-Everything except the assistant works without a key. Until one is set, the assistant's panel shows these steps and gives no answers.
+Anthropic and Google let people sign in to their own apps only, so no other app may offer that sign-in. Marginalia hands the question over instead:
 
-1. Copy `.env.example` to `.env`.
-2. Fill in one provider.
-3. Restart the server.
+1. Choose **in my Claude** or **in my Gemini**, and ask. Your question, the passage you selected and the paper's text are copied, and Claude or Gemini opens.
+2. Paste it there and copy the answer.
+3. Back in Marginalia, choose **Paste the answer**. Quotes and page numbers are checked against the paper, and the conversation is kept with it.
+
+In the Windows app you can also choose **Let Claude open my papers**. It adds an extension to [Claude's Windows app](https://claude.ai/download), so Claude reads the paper, your selection and your notes by itself and nothing has to be pasted there. The extension can only read. Gemini's own app has no such way in outside the US yet.
+
+### In the panel, with a key
+
+Choose **here, with an API key**. This is billed apart from a Claude or Gemini plan, though Google has a free tier, on which it may use what you send to improve its products.
+
+- **Windows app:** paste the key in the panel. Windows encrypts it, and it never leaves your computer except to reach the provider.
+- **Browser version:** copy `.env.example` to `.env`, fill in one provider, and restart the server.
 
 | Provider | Settings |
 | --- | --- |
 | Anthropic | `ANTHROPIC_API_KEY`, and `AI_MODEL` if you want another model than the default |
 | OpenAI | `AI_PROVIDER=openai`, `OPENAI_API_KEY`, `AI_MODEL` |
-| Anything that speaks the OpenAI chat format (Ollama, vLLM, OpenRouter, Groq) | `AI_PROVIDER=openai`, `OPENAI_BASE_URL`, `AI_MODEL`, and `OPENAI_API_KEY` if it needs one |
+| Anything that speaks the OpenAI chat format (Gemini, Ollama, vLLM, OpenRouter, Groq) | `AI_PROVIDER=openai`, `OPENAI_BASE_URL`, `AI_MODEL`, and `OPENAI_API_KEY` if it needs one |
 
-The key stays on the server and is never sent to the browser. When you ask a question, the paper's text, whatever you attached, and your notes (only if you switch that on) go to the provider you chose.
+The key stays on the server and is never sent to the browser. The paper's text, whatever you attached, and your notes (only if you switch that on) go to the provider you chose.
 
-Quotes and page references in an answer are checked against the paper. A quote that isn't on the page it names is moved to the right page or marked as not found. This catches invented quotes, not wrong reasoning, so read the passage before you rely on an answer.
+A quote that isn't on the page it names is moved to the right page or marked as not found. This catches invented quotes, not wrong reasoning, so read the passage before you rely on an answer.
 
 ## What it does
 
@@ -49,10 +75,17 @@ Press `?` in the app for every keyboard shortcut.
 
 ## Where your work is kept
 
-Papers and notes are saved in your browser (IndexedDB) as you work, and the original PDF is never changed. This means:
+Everything stays on your device. There is no account and no database to run, and the original PDF is never changed.
 
-- Each browser, and each address the app is opened from, has its own library.
-- Clearing the site's data deletes it. Use **Back up or restore** at the foot of the library now and then, and to move to another device.
+| Version | Where |
+| --- | --- |
+| Windows app | In the app, and as files in **Documents, Marginalia** |
+| Native iPad app | In the app, and as files in **Files, On My iPad, Marginalia** |
+| Browser, or iPad Home Screen | In that browser's storage for that address |
+
+Each paper's folder holds `paper.pdf`, your typed notes in `notes.md`, and `marginalia.json` with everything else, handwriting included. A newly installed app with an empty library fills itself from that folder. Changes you make to those files by hand are not read back.
+
+In a browser, clearing the site's data deletes the library. Use **Back up or restore** now and then, and to move papers between devices. The apps don't sync with each other.
 
 ## Put it online
 
@@ -73,6 +106,9 @@ On any other host, run `npm run build` and `npm start` with `HOST=0.0.0.0`, and 
 | `src/library`, `src/ui` | Screens and controls |
 | `src/ai` | Assistant panel, choice of context, citation checks |
 | `src/export` | PDF, Markdown and backup |
+| `src/platform` | What the installed apps add: the library folder, clipboard and sharing |
+| `electron`, `ios` | The Windows and iPad apps around the same code |
+| `connector` | The extension that lets Claude's desktop app read the library |
 | `server`, `api` | The small server that holds the key and talks to the provider (`api` is the same thing for Vercel) |
 
 ## Test it
@@ -82,6 +118,8 @@ npm test
 ```
 
 Some tests run on real papers, which aren't kept here. To include them, put `tracemonkey.pdf` and `DeepSeek_OCR_paper.pdf` in a folder and set `PAPERS_DIR` to it. Tests are skipped for papers that are missing.
+
+Every push also builds both apps and uses them: the Windows app on Windows, and the iPad app by touch on a simulated iPad (`.github/workflows/apps.yml`).
 
 ## Known limits
 
