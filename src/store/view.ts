@@ -33,8 +33,8 @@ export const useView = create<ViewState>((set, get) => ({
       const k = 1 - (1 - t) ** 3;
       const zoom = from.zoom * (to.zoom / from.zoom) ** k;
       set({ x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, zoom });
-      if (t < 1) frame = requestAnimationFrame(step); else clearTimeout(finish);
-      else set({ x: to.x, y: to.y, zoom: to.zoom });
+      if (t < 1) frame = requestAnimationFrame(step);
+      else get().set(to);
     };
     frame = requestAnimationFrame(step);
   },
