@@ -265,6 +265,7 @@ output { font: 12px "IBM Plex Mono", monospace; color: var(--ink-2); min-width: 
 .panel-pad { padding: 16px; }
 .panel-empty { padding: 20px 16px; }
 .panel-empty h3, .setup h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.panel-empty p + p { margin-top: 8px; }
 .panel-empty p, .setup p { color: var(--ink-2); font-size: 13.5px; }
 .inspector { display: flex; flex-direction: column; gap: 10px; padding: 8px 14px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); flex: none; }
 .inspector header { display: flex; align-items: center; gap: 8px; }

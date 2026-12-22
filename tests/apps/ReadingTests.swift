@@ -3,7 +3,7 @@ import XCTest
 /// Uses the iPad app by touch: opens a paper, writes on it, and opens it again.
 final class ReadingTests: XCTestCase {
     private func shot(_ app: XCUIApplication, _ name: String) {
-        let a = XCTAttachment(screenshot: app.screenshot())
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         a.name = name
         a.lifetime = .keepAlways
         add(a)
