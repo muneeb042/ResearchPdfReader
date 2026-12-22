@@ -9,6 +9,7 @@ import { useLibrary } from '../src/store/library';
 import { useTools, defaultStyles } from '../src/store/tools';
 import { useView } from '../src/store/view';
 import { useWorkspace } from '../src/store/workspace';
+import { rangeQuads } from '../src/pdf/text';
 import { start } from '../src/startup';
 import { worldBounds } from '../src/annotations/geometry';
 
@@ -289,4 +290,16 @@ describe('safety', () => {
     await w().flushAll();
     expect(Buffer.from((await db.files.get(paperId))!.data).equals(before)).toBe(true);
   });
+});
+
+it('marks whole words when a drag starts inside one', async () => {
+  await textReady();
+  useTools.getState().setTool('markup');
+  const page = w().text!.pages[0]!;
+  const start = page.text.indexOf('pression of visual tokens');
+  const quads = rangeQuads(w().text!, { from: { page: 0, index: start + 3 }, to: { page: 0, index: start + 21 } });
+  const q = quads[0]!;
+  drag(on(0, q.x + 1, q.y + q.h / 2), on(0, q.x + q.w - 1, q.y + q.h / 2));
+  expect(only('markup').text).toMatch(/visual tokens$/);
+  expect(only('markup').text).not.toMatch(/^ssion/);
 });

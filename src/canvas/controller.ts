@@ -442,7 +442,11 @@ export class CanvasController {
 
   private extendText(g: Extract<Gesture, { kind: 'text' }>, to: TextPosition) {
     const w = useWorkspace.getState();
-    if (w.text) w.setTextRange(expandRange(w.text, orderRange(g.anchor, to), g.unit));
+    if (!w.text) return;
+    const range = orderRange(g.anchor, to);
+    const dragged = range.from.page !== range.to.page || range.from.index !== range.to.index;
+    // A mark covers whole words, so a drag needn't start exactly between letters.
+    w.setTextRange(expandRange(w.text, range, g.mark && g.unit === 'text' && dragged ? 'word' : g.unit));
   }
 
   private local(r: Rect, page: number): Rect {
