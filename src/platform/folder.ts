@@ -117,12 +117,16 @@ export async function watchForFolder(): Promise<void> {
       running = running.then(() => s.remove(id)).then(() => { onDisk.delete(id); }, (e) => console.error(e));
     }
   });
+  const report = (now: ReturnType<typeof useWorkspace.getState>) => {
+    if (!s.setCurrent) return;
+    void s.setCurrent(now.session ? { paperId: now.session.paper.id, page: now.page + 1, selection: now.textSelection?.text.slice(0, 20_000) ?? '' } : null).catch(() => {});
+  };
+  // A paper may have been reopened already.
+  report(useWorkspace.getState());
   useWorkspace.subscribe((now, old) => {
     const id = now.session?.paper.id;
     if (id && old.session?.paper.id === id && (now.annotations !== old.annotations || now.session !== old.session || now.layout !== old.layout)) mark(id);
-    if (s.setCurrent && (now.page !== old.page || now.session !== old.session || now.textSelection !== old.textSelection)) {
-      void s.setCurrent(id ? { paperId: id, page: now.page + 1, selection: now.textSelection?.text.slice(0, 20_000) ?? '' } : null).catch(() => {});
-    }
+    if (now.page !== old.page || now.session !== old.session || now.textSelection !== old.textSelection) report(now);
   });
   useAssistant.subscribe((now, old) => {
     const id = useWorkspace.getState().session?.paper.id;
