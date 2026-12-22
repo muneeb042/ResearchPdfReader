@@ -144,6 +144,8 @@ export interface Workspace {
   layout: LayoutMode;
   view: SavedView | null;
   page: number;
+  /** Extra room between spread pages, fixed when two-page view was chosen so nothing shifts on reopening. */
+  gutters?: [number, number][];
   createdAt: number;
 }
 

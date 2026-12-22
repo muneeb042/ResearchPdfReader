@@ -40,7 +40,8 @@ svg.lucide { width: 17px; height: 17px; stroke-width: 1.7; flex: none; }
 .app.has-library.has-side { grid-template-columns: 268px minmax(0, 1fr) 344px; }
 .centre { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .centre-body { position: relative; flex: 1; min-height: 0; }
-.scrim, .only-narrow { display: none; }
+.scrim { display: none; }
+@media (min-width: 900px) { .icon.only-narrow { display: none; } }
 
 /* ---- Controls ---- */
 .icon { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius); color: var(--ink-2); flex: none; }
@@ -139,9 +140,9 @@ output { font: 12px "IBM Plex Mono", monospace; color: var(--ink-2); min-width: 
 .page-wait { position: absolute; inset: 0; display: grid; place-items: center; color: #c5ccd3; font-size: 40px; }
 .page-retry { position: absolute; inset: 40% 15% auto; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; text-align: center; }
 
-.note { position: absolute; padding: 6px 9px 8px; border: .5px solid rgb(60 60 40 / 22%); border-radius: 2px; box-shadow: 0 1px 4px rgb(24 34 46 / 12%); overflow: hidden; }
-.note-inner { font-size: 10px; line-height: 14.2px; }
-.note-kind { display: block; height: 13px; font-size: 7.5px; line-height: 11px; font-weight: 600; color: #5b5f66; }
+.note { position: absolute; padding: 6px 10px 8px; border: .5px solid rgb(60 60 40 / 22%); border-radius: 2px; box-shadow: 0 1px 4px rgb(24 34 46 / 12%); overflow: hidden; }
+.note-inner { font-size: 11.5px; line-height: 16.3px; }
+.note-kind { display: block; height: 15px; font-size: 8.5px; line-height: 12px; font-weight: 600; color: #5b5f66; }
 .note-kind-select { width: auto; margin-left: -3px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .note-text { white-space: pre-wrap; overflow-wrap: anywhere; color: #22262b; }
 .note-text.is-empty { color: rgb(30 36 44 / 45%); }
@@ -250,7 +251,7 @@ output { font: 12px "IBM Plex Mono", monospace; color: var(--ink-2); min-width: 
 .home-empty, .home-wait { display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; }
 .home-empty { background: var(--desk) radial-gradient(var(--dot) 1px, transparent 1.3px) 0 0 / 24px 24px; }
 .welcome { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 400px; }
-.welcome svg:first-child { width: 250px; margin-bottom: 6px; }
+.welcome > svg { width: 250px; margin-bottom: 6px; }
 .welcome p { color: var(--ink-2); margin-bottom: 6px; }
 
 /* ---- Side panel ---- */
@@ -396,7 +397,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; backg
   .library { left: 0; }
   .side { right: 0; width: min(390px, 94vw); }
   .scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgb(24 34 46 / 32%); }
-  .only-narrow { display: inline-grid; margin-left: auto; }
+  .only-narrow { margin-left: auto; }
   .toolbar { gap: 4px; padding: 0 4px; }
   .toolbar-scroll { justify-content: flex-start; gap: 8px; }
   .workspace-button { display: none; }

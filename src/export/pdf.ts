@@ -38,7 +38,10 @@ const rgb = (hex: string): [number, number, number] => {
 interface Drawing { ops: PDFOperator[]; box: Rect; fonts: Map<string, PDFRef>; states: Map<string, Record<string, string | number>>; images: Map<string, PDFRef> }
 
 class Drafter {
-  constructor(private pdf: PDFDocument, private font: PDFFont, private bold: PDFFont, private math: typeof import('./math')) {}
+  private characters: Set<number>;
+  constructor(private pdf: PDFDocument, private font: PDFFont, private bold: PDFFont, private math: typeof import('./math')) {
+    this.characters = new Set(font.getCharacterSet());
+  }
 
   start(box: Rect): Drawing { return { ops: [], box, fonts: new Map(), states: new Map(), images: new Map() }; }
 
@@ -66,7 +69,7 @@ class Drafter {
 
   private tools(size: number): TextTools {
     return {
-      plain: (text) => { try { this.font.encodeText(text); return !/[\n\t]/.test(text); } catch { return false; } },
+      plain: (text) => [...text].every((c) => this.characters.has(c.codePointAt(0)!)),
       width: (text, plain) => (plain ? this.font.widthOfTextAtSize(text, size) : measureRaster(text, size)),
       math: (latex, display) => this.math.mathBox(latex, size * 1.1, display),
     };
@@ -190,18 +193,18 @@ async function draw(a: Annotation, page: number, layout: Layout, t: Drafter): Pr
     }
     case 'note': {
       if (a.page !== page) return null;
-      const padding = 9;
+      const padding = 10;
       // Lay out first, since the box grows to fit the text.
       const d = t.start(a);
-      const height = await t.rich(d, a.text, { x: a.x + padding, y: a.y + 20 }, a.w - padding * 2, 10, '#22262b');
-      const box: Rect = { x: a.x, y: a.y, w: a.w, h: Math.max(a.h, height + 28) };
+      const height = await t.rich(d, a.text, { x: a.x + padding, y: a.y + 22 }, a.w - padding * 2, 11.5, '#22262b');
+      const box: Rect = { x: a.x, y: a.y, w: a.w, h: Math.max(a.h, height + 31) };
       const body = d.ops;
       d.ops = [];
       const leader = noteLeader(a, layout);
       if (leader) t.line(d, [leader.from, leader.to], '#1f3a5f', 0.7, 0.6, [2.4, 2]);
       t.path(d, rectPath(box), { fill: a.color, opacity: 1 });
       t.path(d, rectPath(box), { stroke: '#c9c5b4', width: 0.5, opacity: 1 });
-      t.text(d, noteKind(a.kind).label, a.x + padding, a.y + 14, 7.5, '#5b5f66', true);
+      t.text(d, noteKind(a.kind).label, a.x + padding, a.y + 15, 8.5, '#5b5f66', true);
       d.ops.push(...body);
       d.box = grow(leader ? union([box, { ...leader.to, w: 0, h: 0 }])! : box, 1);
       return d;
@@ -311,7 +314,7 @@ function annotationDict(a: Annotation, d: Drawing, ref: PDFRef, page: number, to
     }
     case 'shape': return { ...common, Subtype: a.kind === 'rect' ? 'Square' : 'Circle', BS: context.obj({ W: a.width }) };
     case 'line': return { ...common, L: context.obj(flat([a.from, a.to].map((p) => (p.page === page ? p : { x: d.box.x + d.box.w - 8, y: d.box.y + d.box.h / 2 })))), LE: context.obj(['None', a.kind === 'arrow' ? 'OpenArrow' : 'None']), BS: context.obj({ W: a.width }) };
-    case 'note': case 'text': return { ...common, C: undefined, DA: PDFString.of(`${a.type === 'text' ? rgb(a.color).map((n) => n.toFixed(3)).join(' ') : '0.13 0.15 0.17'} rg /Helv ${a.type === 'text' ? a.size : 10} Tf`) };
+    case 'note': case 'text': return { ...common, C: undefined, DA: PDFString.of(`${a.type === 'text' ? rgb(a.color).map((n) => n.toFixed(3)).join(' ') : '0.13 0.15 0.17'} rg /Helv ${a.type === 'text' ? a.size : 11.5} Tf`) };
     default: return common;
   }
 }

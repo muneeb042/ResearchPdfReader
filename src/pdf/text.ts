@@ -313,7 +313,16 @@ export function rangeQuads(paper: PaperText, range: TextRange): PageRect[] {
       if (b <= a) continue;
       const x = page.x0[a]!, right = page.x1[b - 1]!;
       if (right - x < 0.5) continue;
-      quads.push({ page: page.page, x, y: l.y, w: right - x, h: l.h });
+      const quad = { page: page.page, x, y: l.y, w: right - x, h: l.h };
+      // Tightly set lines overlap a little; meet halfway so colour isn't laid down twice.
+      const above = quads.at(-1);
+      if (above && above.page === quad.page && above.y < quad.y && above.y + above.h > quad.y && above.x < right && above.x + above.w > x) {
+        const middle = (above.y + above.h + quad.y) / 2;
+        above.h = middle - above.y;
+        quad.h -= middle - quad.y;
+        quad.y = middle;
+      }
+      quads.push(quad);
     }
   }
   return quads;

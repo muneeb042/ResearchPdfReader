@@ -144,7 +144,9 @@ export class CanvasController {
         const at = toPage(w.layout, world);
         if (!at) return;
         const under = topHit(visibleItems(w), w.layout, world, this.slop(e.pointerType));
-        noteAt(w.layout, at, pageAt(w.layout, world) !== null, under?.type === 'markup' ? under : null);
+        // The gap inside a spread has no room for a note, so it counts as part of the page.
+        const inGap = w.layout.mode === 'double' && (at.page % 2 === 0 ? at.x > 0 : at.x < 0) && w.layout.byPage.has(at.page ^ 1);
+        noteAt(w.layout, at, inGap || pageAt(w.layout, world) !== null, under?.type === 'markup' ? under : null);
         useTools.getState().setTool('select');
         return;
       }
@@ -513,7 +515,7 @@ export class CanvasController {
           w.select(hit ? [hit.id] : []);
         }
         break;
-      case 'ink': w.commit([g.ink]); break;
+      case 'ink': w.commit([reanchor(g.ink, w.layout)]); break;
       case 'erase': w.commit([...g.drafts].map(([id, a]) => a ?? { remove: id })); break;
       case 'shape':
         if (g.item.w > 3 || g.item.h > 3) { w.commit([reanchor(g.item, w.layout)]); this.finishShape(g.item.id); } else w.setDrafts(null);

@@ -114,7 +114,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     const { session, annotations } = get();
     if (!session) return emptyLayout;
     const pages = session.paper.pages;
-    const gutters = mode === 'double' ? spreadGutters(annotations.values(), pages) : undefined;
+    const gutters = mode === 'double' ? spreadGutters(annotations.values(), pages) : new Map<number, number>();
+    session.workspace.gutters = [...gutters];
     return computeLayout(pages, mode, page, gutters);
   };
 
@@ -150,7 +151,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     const { session, page, layout } = get();
     const view = savedView();
     if (!session || !view) return;
-    const patch = { view, page, layout: layout.mode };
+    const patch = { view, page, layout: layout.mode, gutters: session.workspace.gutters ?? [] };
     Object.assign(session.workspace, patch);
     await repo.workspaces.update(session.workspace.id, patch).catch(() => {});
   };
@@ -250,8 +251,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         nextZ = Math.max(nextZ, ...items.map((a) => a.z));
         const annotations = new Map(items.map((a) => [a.id, a]));
         const page = Math.min(workspace.page, paper.pages.length - 1);
-        const gutters = workspace.layout === 'double' ? spreadGutters(items, paper.pages) : undefined;
-        const layout = computeLayout(paper.pages, workspace.layout, page, gutters);
+        const layout = computeLayout(paper.pages, workspace.layout, page, new Map(workspace.gutters));
         set({
           phase: { kind: 'open' }, annotations, layout, page,
           session: { paper, workspace, workspaces: spaces, doc, renderer: new PageRenderer(doc) },
@@ -502,7 +502,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     async addWorkspace(name) {
       const { session } = get();
       if (!session) return;
-      const workspace = { ...repo.blankWorkspace(session.paper.id, name), layout: get().layout.mode, page: get().page, view: savedView() };
+      const workspace = { ...repo.blankWorkspace(session.paper.id, name), layout: get().layout.mode, page: get().page, view: savedView(), gutters: session.workspace.gutters ?? [] };
       await repo.workspaces.put(workspace);
       await get().openPaper(session.paper.id, workspace.id);
     },

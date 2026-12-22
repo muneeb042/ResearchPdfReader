@@ -48,13 +48,13 @@ const commitText = (item: NoteAnnotation | TextAnnotation, text: string) =>
   useWorkspace.getState().commit([{ ...(useWorkspace.getState().annotations.get(item.id) as typeof item ?? item), text }], `text:${item.id}`);
 
 /** Reports the content's natural height so the box always fits what is written in it. */
-function useSettledHeight(id: string, minimum: number, deps: unknown[]) {
+function useSettledHeight(id: string, minimum: number, padding: number, deps: unknown[]) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const natural = el.scrollHeight;
-    if (natural > 0) useWorkspace.getState().settleHeight(id, Math.max(minimum, natural));
+    if (natural > 0) useWorkspace.getState().settleHeight(id, Math.max(minimum, natural + padding));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return ref;
@@ -85,7 +85,7 @@ function Editor({ value, onChange, placeholder, label }: { value: string; onChan
 const Note = memo(function Note({ item, left, top }: ItemProps<NoteAnnotation>) {
   const editing = useWorkspace((s) => s.editing === item.id);
   const kind = noteKind(item.kind);
-  const body = useSettledHeight(item.id, item.h, [item.text, item.w, editing]);
+  const body = useSettledHeight(item.id, item.h, 15, [item.text, item.w, editing]);
   return (
     <div
       className="note" style={{ left, top, width: item.w, height: item.h, background: item.color }}
@@ -112,7 +112,7 @@ const PROMPTS: Record<NoteAnnotation['kind'], string> = {
 
 const TextBox = memo(function TextBox({ item, left, top }: ItemProps<TextAnnotation>) {
   const editing = useWorkspace((s) => s.editing === item.id);
-  const body = useSettledHeight(item.id, item.size, [item.text, item.w, item.size, editing]);
+  const body = useSettledHeight(item.id, item.size, 2, [item.text, item.w, item.size, editing]);
   return (
     <div
       className={`textbox${editing ? ' is-editing' : ''}`} style={{ left, top, width: item.w, color: item.color, fontSize: item.size }}

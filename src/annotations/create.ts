@@ -7,8 +7,8 @@ import { useTools } from '../store/tools';
 import type { Layout } from '../canvas/layout';
 import { worldBounds } from './geometry';
 
-export const NOTE_WIDTH = 168;
-export const NOTE_HEIGHT = 74;
+export const NOTE_WIDTH = 190;
+export const NOTE_HEIGHT = 80;
 
 const base = (page: number, color: string, opacity = 1) => {
   const now = Date.now();

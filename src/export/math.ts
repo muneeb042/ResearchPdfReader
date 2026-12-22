@@ -46,10 +46,11 @@ function walk(node: Node): PDFOperator[] {
   const kind = adaptor.kind(node);
   const attr = (name: string) => adaptor.getAttribute(node, name) as string | undefined;
   const number = (name: string) => Number.parseFloat(attr(name) ?? '0') || 0;
-  if (kind === 'path') { const d = attr('d'); return d ? [...pathOperators(d), fill()] : []; }
-  if (kind === 'rect') return number('width') && number('height') && !(attr('data-background')) ? [rectangle(number('x'), number('y'), number('width'), number('height')), fill()] : [];
-  if (kind !== 'g' && kind !== 'svg' && kind !== 'a') return [];
-  const inner = (adaptor.childNodes(node as never) as Node[]).flatMap(walk);
+  let inner: PDFOperator[];
+  if (kind === 'path') { const d = attr('d'); inner = d ? [...pathOperators(d), fill()] : []; }
+  else if (kind === 'rect') inner = number('width') && number('height') && !(attr('data-background')) ? [rectangle(number('x'), number('y'), number('width'), number('height')), fill()] : [];
+  else if (kind === 'g' || kind === 'svg' || kind === 'a') inner = (adaptor.childNodes(node as never) as Node[]).flatMap(walk);
+  else return [];
   if (!inner.length) return [];
   const matrices = transforms(attr('transform'));
   if (kind === 'svg') {
