@@ -73,3 +73,13 @@ export const useUi = create<UiState>((set, get) => ({
     if (saved) set(saved);
   },
 }));
+
+// Turning a tablet or shrinking the window would otherwise leave both panels covering the paper.
+if (typeof window !== 'undefined' && 'addEventListener' in window) {
+  let narrow = isNarrow();
+  window.addEventListener('resize', () => {
+    if (narrow === isNarrow()) return;
+    narrow = !narrow;
+    void useUi.getState().load();
+  });
+}

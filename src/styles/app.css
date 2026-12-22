@@ -414,4 +414,4 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; backg
   .swatch { width: 24px; height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
-.modal .answer-error { margin-top: 10px; }
+.dialog-inner .answer-error { margin-top: 10px; }

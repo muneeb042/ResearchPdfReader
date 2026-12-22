@@ -17,7 +17,7 @@ function Modal({ title, children, wide = false }: { title: string; children: Rea
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (el && !el.open) el.showModal?.();
+    if (el && !el.open) { el.showModal?.(); el.querySelector<HTMLInputElement>('form .field')?.focus(); }
     return () => el?.close?.();
   }, []);
   return (
@@ -61,7 +61,7 @@ function Prompt({ title, label, value, action, run }: Extract<Dialog, { kind: 'p
   return (
     <Modal title={title}>
       <form onSubmit={async (e) => { e.preventDefault(); const name = text.trim(); if (!name) return; close(); try { await run(name); } catch (error) { console.error(error); } }}>
-        <label className="stack">{label}<input className="field" autoFocus value={text} maxLength={120} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} /></label>
+        <label className="stack">{label}<input className="field" value={text} maxLength={120} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} /></label>
         <footer><button type="button" className="button" onClick={close}>Cancel</button><button className="button button-primary" disabled={!text.trim()}>{action}</button></footer>
       </form>
     </Modal>
@@ -105,6 +105,7 @@ function ExportDialog() {
       setError(e instanceof Error ? e.message : 'The PDF could not be made.');
     } finally { setBusy(false); }
   };
+  const withMarkdown = (use: (text: string) => unknown) => markdown().then(use, (e: Error) => setError(e.message));
   const markdown = async () => {
     const { exportMarkdown } = await load(import('../export/markdown'));
     const w = useWorkspace.getState();
@@ -126,8 +127,8 @@ function ExportDialog() {
         <h3>Notes as Markdown</h3>
         {talk && <label className="choice"><input type="checkbox" checked={chat} onChange={(e) => setChat(e.target.checked)} /><span>Include the conversation with the assistant</span></label>}
         <div className="button-row">
-          <button className="button" onClick={async () => { download(new Blob([await markdown()], { type: 'text/markdown' }), `${safeName(paper.title)}.md`); close(); }}>Save .md file</button>
-          <button className="button" onClick={async () => void copyText(await markdown(), 'Notes copied')}>Copy</button>
+          <button className="button" onClick={() => void withMarkdown((text) => { download(new Blob([text], { type: 'text/markdown' }), `${safeName(paper.title)}.md`); close(); })}>Save .md file</button>
+          <button className="button" onClick={() => void withMarkdown((text) => copyText(text, 'Notes copied'))}>Copy</button>
         </div>
       </section>
     </Modal>
