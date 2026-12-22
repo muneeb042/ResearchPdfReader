@@ -1,0 +1,15 @@
+name: Apps
+on:
+  push:
+    branches: [apps]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy: { matrix: { os: [windows-latest, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: node -v && npm -v
+      - if: runner.os == 'macOS'
+        run: xcodebuild -version && xcrun simctl list devices available | grep -i ipad
