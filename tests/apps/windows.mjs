@@ -103,6 +103,12 @@ await page.keyboard.press('Escape');
 await page.waitForTimeout(800);
 await page.screenshot({ path: join(shots, 'windows-pasted.png') });
 
+step('themes');
+const theme = async (name) => { await page.getByRole('button', { name: 'Theme' }).click(); await page.getByRole('menuitemradio', { name: new RegExp(`^${name}`) }).click(); await page.keyboard.press('Escape'); await page.waitForTimeout(1500); };
+const sheet = () => page.locator('.page').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+for (const name of ['Paper', 'Sage', 'Night', 'Dusk']) { await theme(name); await page.screenshot({ path: join(shots, `windows-${name.toLowerCase()}.png`) }); }
+assert.equal(await sheet(), 'rgb(31, 31, 31)');
+
 step('export an annotated PDF');
 await app.evaluate(({ session }, to) => { session.defaultSession.on('will-download', (_e, item) => item.setSavePath(to)); }, join(dir, 'export.pdf'));
 await page.locator('header, [role=toolbar]').getByRole('button', { name: 'Export' }).first().click();
@@ -132,6 +138,9 @@ await page.getByRole('tab', { name: 'Notes' }).click();
 await page.locator('.entry').first().waitFor();
 await page.waitForTimeout(2000);
 await page.screenshot({ path: join(shots, 'windows-reopened.png') });
+
+step('the theme is kept');
+assert.equal(await sheet(), 'rgb(31, 31, 31)');
 
 step('the other PDF and the picture are where they were');
 await page.locator('img.picture').waitFor({ state: 'attached' });

@@ -12,6 +12,8 @@ import {
 import { NOTE_KINDS, type LayoutMode } from '../model/types';
 import { addFiles, pasteFromClipboard } from '../canvas/addToCanvas';
 import { Menu } from './Menu';
+import { ThemeMenu } from './ThemeMenu';
+import { shown, useTheme } from '../theme';
 import { WorkspaceMenu } from './WorkspaceMenu';
 
 const LAYOUTS: { mode: LayoutMode; label: string; icon: ReactNode }[] = [
@@ -93,6 +95,7 @@ export function Toolbar() {
         </div>
       )}
       <div className="toolbar-group toolbar-end">
+        <ThemeMenu />
         {open && (
           <>
             <AddMenu />
@@ -126,10 +129,12 @@ function AddMenu() {
 }
 
 function Swatches({ colors, value, onPick }: { colors: string[]; value: string; onPick(c: string): void }) {
+  // Inks look the way they will on the page.
+  const dark = useTheme((s) => s.dark) && colors === INKS;
   return (
     <span className="bar-swatches" role="group" aria-label="Colour">
-      {colors.map((c) => <button key={c} className="swatch" style={{ background: c }} aria-label={`Colour ${COLOR_NAMES[c]}`} aria-pressed={value === c} onClick={() => onPick(c)} />)}
-      <label className="swatch swatch-custom" title="Any colour" style={colors.includes(value) ? undefined : { background: value }}>
+      {colors.map((c) => <button key={c} className="swatch" style={{ background: shown(c, dark) }} aria-label={`Colour ${COLOR_NAMES[c]}`} aria-pressed={value === c} onClick={() => onPick(c)} />)}
+      <label className="swatch swatch-custom" title="Any colour" style={colors.includes(value) ? undefined : { background: shown(value, dark) }}>
         <input type="color" value={value} aria-label="Custom colour" onChange={(e) => onPick(e.target.value)} />
       </label>
     </span>

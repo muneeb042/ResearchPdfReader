@@ -1,3 +1,4 @@
+import { shown, useTheme } from '../theme';
 import { getStroke } from 'perfect-freehand';
 import type { Annotation, InkAnnotation, LineAnnotation, NoteAnnotation, PageRect, Point, Rect } from '../model/types';
 import { lineWorld, worldBounds } from '../annotations/geometry';
@@ -70,9 +71,11 @@ function paintInk(ctx: CanvasRenderingContext2D, a: InkAnnotation, layout: Layou
   const path = inkPath(a, finished);
   if (a.marker) {
     ctx.strokeStyle = a.color; ctx.lineWidth = a.width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // On dark pages the finished layer is see-through, and the stroke being drawn has to match it.
+    if (!finished && useTheme.getState().dark) ctx.globalAlpha *= 0.36;
     ctx.stroke(path);
   } else {
-    ctx.fillStyle = a.color;
+    ctx.fillStyle = shown(a.color);
     ctx.fill(path);
   }
   ctx.restore();
@@ -82,7 +85,7 @@ function paintLine(ctx: CanvasRenderingContext2D, a: LineAnnotation, layout: Lay
   const l = lineWorld(a, layout);
   if (!l) return;
   ctx.save();
-  ctx.globalAlpha = a.opacity; ctx.strokeStyle = a.color; ctx.fillStyle = a.color;
+  ctx.globalAlpha = a.opacity; ctx.strokeStyle = shown(a.color); ctx.fillStyle = shown(a.color);
   ctx.lineWidth = a.width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(l.from.x, l.from.y); ctx.lineTo(l.to.x, l.to.y); ctx.stroke();
   if (a.kind === 'arrow') {
@@ -116,7 +119,7 @@ export function noteLeader(a: NoteAnnotation, layout: Layout): { from: Point; to
 
 const markupLine = (kind: 'underline' | 'strike', q: Rect) => (kind === 'underline' ? q.y + q.h * 0.95 : q.y + q.h * 0.56);
 
-/** Highlights and highlighter pen. The canvas is blended with `multiply`, so text stays readable. */
+/** Highlights and highlighter pen. The canvas is blended with the page, so text stays readable. */
 export function paintMarks(ctx: CanvasRenderingContext2D, items: Iterable<Annotation>, layout: Layout, seen: Rect) {
   for (const a of sorted(items)) {
     if (a.type === 'ink' && a.marker) {
@@ -147,15 +150,15 @@ export function paintInks(ctx: CanvasRenderingContext2D, items: Iterable<Annotat
         ctx.beginPath();
         if (a.kind === 'rect') ctx.roundRect(b.x, b.y, b.w, b.h, Math.min(2, b.w / 2, b.h / 2));
         else ctx.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
-        if (a.fill) { ctx.globalAlpha = a.opacity * 0.16; ctx.fillStyle = a.color; ctx.fill(); }
-        ctx.globalAlpha = a.opacity; ctx.strokeStyle = a.color; ctx.lineWidth = a.width; ctx.stroke();
+        if (a.fill) { ctx.globalAlpha = a.opacity * 0.16; ctx.fillStyle = shown(a.color); ctx.fill(); }
+        ctx.globalAlpha = a.opacity; ctx.strokeStyle = shown(a.color); ctx.lineWidth = a.width; ctx.stroke();
         ctx.restore();
         break;
       }
       case 'markup': {
         if (a.kind !== 'highlight') {
           const kind = a.kind;
-          ctx.globalAlpha = a.opacity; ctx.strokeStyle = a.color;
+          ctx.globalAlpha = a.opacity; ctx.strokeStyle = shown(a.color);
           eachQuad(a.quads, layout, seen, (q) => {
             ctx.lineWidth = Math.max(0.9, q.h * 0.075);
             const y = markupLine(kind, q);
@@ -166,7 +169,7 @@ export function paintInks(ctx: CanvasRenderingContext2D, items: Iterable<Annotat
         if (a.comment) {
           const last = a.quads.at(-1);
           if (last) eachQuad([last], layout, seen, (q) => {
-            ctx.fillStyle = '#1f3a5f';
+            ctx.fillStyle = shown('#1f3a5f');
             ctx.beginPath(); ctx.arc(q.x + q.w + 3, q.y + 1.5, 2.2, 0, Math.PI * 2); ctx.fill();
           });
         }
@@ -176,7 +179,7 @@ export function paintInks(ctx: CanvasRenderingContext2D, items: Iterable<Annotat
         const l = noteLeader(a, layout);
         if (!l) break;
         ctx.save();
-        ctx.strokeStyle = 'rgba(31,58,95,.55)'; ctx.fillStyle = 'rgba(31,58,95,.8)'; ctx.lineWidth = 0.7;
+        ctx.strokeStyle = ctx.fillStyle = shown('#1f3a5f'); ctx.globalAlpha = 0.6; ctx.lineWidth = 0.7;
         ctx.setLineDash([2.4, 2]);
         ctx.beginPath(); ctx.moveTo(l.from.x, l.from.y); ctx.lineTo(l.to.x, l.to.y); ctx.stroke();
         ctx.beginPath(); ctx.arc(l.to.x, l.to.y, 1.8, 0, Math.PI * 2); ctx.fill();

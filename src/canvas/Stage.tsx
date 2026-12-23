@@ -8,6 +8,7 @@ import { useLive } from './live';
 import { visibleWorld, intersects } from './viewport';
 import { paintInks, paintMarks } from './paint';
 import { paintOverlay } from './overlay';
+import { useTheme } from '../theme';
 import { PageView } from './PageView';
 import { ObjectLayer } from '../annotations/ObjectLayer';
 import { SelectionPopover } from '../annotations/SelectionPopover';
@@ -101,6 +102,7 @@ export function Stage() {
         schedule(false);
       }),
       useFind.subscribe(() => schedule(false)),
+      useTheme.subscribe(() => schedule(true)),
       useTools.subscribe((s, old) => {
         if (s.tool === old.tool) return;
         controller.abort();

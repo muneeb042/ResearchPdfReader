@@ -19,8 +19,8 @@ export function LibraryHome() {
           <path d="M80 24h60M80 32h44" stroke="#8d98a5" strokeWidth="3" strokeLinecap="round" />
           <path d="M80 48h60M80 55h60M80 62h60M80 69h52M80 83h60M80 90h60M80 97h34" stroke="#d3d9df" strokeWidth="2.4" strokeLinecap="round" />
           <path d="M79 58.5h62" stroke="#ffe066" strokeWidth="13" opacity=".7" />
-          <path d="M152 60c14-3 18-12 26-17" stroke="#1f3a5f" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-          <path d="M180 40c4-7 9-7 8-1s-8 9-3 9 8-8 12-8 0 8 6 6M181 58c6-3 13-3 22-1M182 67c5-2 9-2 13-1" stroke="#1f3a5f" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          <path d="M152 60c14-3 18-12 26-17" stroke="var(--accent)" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          <path d="M180 40c4-7 9-7 8-1s-8 9-3 9 8-8 12-8 0 8 6 6M181 58c6-3 13-3 22-1M182 67c5-2 9-2 13-1" stroke="var(--accent)" strokeWidth="1.8" fill="none" strokeLinecap="round" />
           <path d="M20 86c5-8 9-8 8-1s-7 8-2 8 7-7 11-7M18 104c8-3 18-3 28-1" stroke="#c0392b" strokeWidth="1.8" fill="none" strokeLinecap="round" />
         </svg>
         <h1>Start with a paper</h1>

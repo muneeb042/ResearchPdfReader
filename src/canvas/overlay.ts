@@ -1,3 +1,4 @@
+import { shown, useTheme } from '../theme';
 import type { Rect } from '../model/types';
 import { useWorkspace } from '../store/workspace';
 import { useView } from '../store/view';
@@ -7,7 +8,6 @@ import { anchorGrip, handlesFor, selectionRect } from './controller';
 import { useLive } from './live';
 import { eachQuad, handlePoint, paintInk } from './paint';
 
-const ACCENT = '#1d5fa8';
 const FLASH_MS = 1400;
 
 /** Draws selection, live strokes and other feedback. Returns true while something is animating. */
@@ -17,29 +17,32 @@ export function paintOverlay(ctx: CanvasRenderingContext2D, seen: Rect): boolean
   const { zoom } = useView.getState();
   const px = 1 / zoom;
   let animating = false;
+  const { dark } = useTheme.getState();
+  const tone = dark ? '110,170,235' : '29,95,168';
+  const ACCENT = shown('#1d5fa8');
 
   const { hits, current } = useFind.getState();
   hits.forEach((quads, i) => {
-    ctx.fillStyle = i === current ? 'rgba(240,140,30,.45)' : 'rgba(250,205,70,.35)';
+    ctx.fillStyle = i === current ? `rgba(240,140,30,${dark ? 0.6 : 0.45})` : `rgba(250,205,70,${dark ? 0.3 : 0.35})`;
     eachQuad(quads, w.layout, seen, (q) => ctx.fillRect(q.x, q.y, q.w, q.h));
   });
 
   if (w.flash) {
     const age = Date.now() - w.flash.at;
     if (age < FLASH_MS) {
-      ctx.fillStyle = `rgba(29,95,168,${0.28 * (1 - age / FLASH_MS)})`;
+      ctx.fillStyle = `rgba(${tone},${0.28 * (1 - age / FLASH_MS)})`;
       eachQuad(w.flash.quads, w.layout, seen, (q) => ctx.fillRect(q.x - 1, q.y, q.w + 2, q.h));
       animating = true;
     }
   }
 
   if (w.textSelection) {
-    ctx.fillStyle = 'rgba(29,95,168,.24)';
+    ctx.fillStyle = `rgba(${tone},.26)`;
     eachQuad(w.textSelection.quads, w.layout, seen, (q) => ctx.fillRect(q.x, q.y, q.w, q.h));
   }
 
   if (live.ink) {
-    if (live.ink.marker) ctx.globalCompositeOperation = 'multiply';
+    if (live.ink.marker && !dark) ctx.globalCompositeOperation = 'multiply';
     paintInk(ctx, live.ink, w.layout, false);
     ctx.globalCompositeOperation = 'source-over';
   }
@@ -81,12 +84,12 @@ export function paintOverlay(ctx: CanvasRenderingContext2D, seen: Rect): boolean
   }
 
   if (live.marquee) {
-    ctx.fillStyle = 'rgba(29,95,168,.07)'; ctx.strokeStyle = ACCENT; ctx.lineWidth = px;
+    ctx.fillStyle = `rgba(${tone},.09)`; ctx.strokeStyle = ACCENT; ctx.lineWidth = px;
     ctx.fillRect(live.marquee.x, live.marquee.y, live.marquee.w, live.marquee.h);
     ctx.strokeRect(live.marquee.x, live.marquee.y, live.marquee.w, live.marquee.h);
   }
   if (live.eraser) {
-    ctx.strokeStyle = 'rgba(30,36,44,.75)'; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = px;
+    ctx.strokeStyle = dark ? 'rgba(220,226,232,.8)' : 'rgba(30,36,44,.75)'; ctx.fillStyle = dark ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.55)'; ctx.lineWidth = px;
     ctx.beginPath(); ctx.arc(live.eraser.at.x, live.eraser.at.y, live.eraser.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
   if (live.anchor) {

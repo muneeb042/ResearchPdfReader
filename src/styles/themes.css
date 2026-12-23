@@ -1,0 +1,60 @@
+/* Each theme redefines the colours at the top of app.css. Exports and stored notes don't depend on any of them. */
+:root {
+  --on-accent: #fff; --accent-hover: #2a4b78; --on-danger: #fff; --danger-hover: #8f2a20;
+  --toast: #26303b; --toast-error: #7d2419; --track: #d4dade; --veil: rgb(233 239 246 / 88%);
+  --page: #fff; --on-desk: var(--ink-2); --on-desk-faint: var(--ink-3);
+}
+:root[data-theme=paper] {
+  --desk: #e4d8c0; --dot: #cbbb9b; --surface: #faf4e6; --surface-2: #f3ead7; --hover: #ede2ca; --line: #dfd1b5;
+  --ink: #3a2f22; --ink-2: #665741; --ink-3: #7d6c54; --accent: #7a4a1e; --accent-soft: #efdfc2; --accent-hover: #935c2a;
+  --focus: #a0621f; --danger: #a03a26; --track: #e0d2b6; --veil: rgb(246 236 214 / 90%); --page: #f8efdc; --toast: #4a3b2a;
+}
+:root[data-theme=sage] {
+  --desk: #d0dbcc; --dot: #b2c1ad; --surface: #f3f7f0; --surface-2: #e9f0e5; --hover: #dfe8da; --line: #cbd8c6;
+  --ink: #22301f; --ink-2: #495c46; --ink-3: #617259; --accent: #2f5d3a; --accent-soft: #d5e5d1; --accent-hover: #3d7549;
+  --focus: #2f7d4f; --danger: #a03a2a; --track: #cddac8; --veil: rgb(226 238 221 / 90%); --page: #e8f1e2; --toast: #2b3d2c;
+}
+:root[data-theme=dusk] {
+  --desk: #15181c; --dot: #2c3138; --surface: #22262b; --surface-2: #1c2024; --hover: #2e343a; --line: #383f47;
+  --ink: #dfe3e7; --ink-2: #aeb6bf; --ink-3: #8b949e; --accent: #9dc1ec; --accent-soft: #2b3c51; --accent-hover: #b7d2f3;
+  --focus: #6ca8e6; --danger: #f08a7b; --danger-hover: #f5a599; --on-accent: #14202e; --on-danger: #2c0f0a;
+  --toast: #3a434d; --track: #3b434c; --veil: rgb(30 38 48 / 90%); --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 6px 20px rgb(0 0 0 / 40%);
+  --dark-page: #1f1f1f; --dark-pages: invert(.88) hue-rotate(180deg); color-scheme: dark;
+}
+:root[data-theme=night] {
+  --desk: #060607; --dot: #202022; --surface: #121314; --surface-2: #0c0d0e; --hover: #1e1f21; --line: #2a2b2e;
+  --ink: #c4bfb6; --ink-2: #9a948a; --ink-3: #7f7a71; --accent: #d3a66a; --accent-soft: #33281a; --accent-hover: #e0b981;
+  --focus: #c0904f; --danger: #dd7a6b; --danger-hover: #e79689; --on-accent: #1a1206; --on-danger: #260c08;
+  --toast: #2d2c2a; --track: #2f3032; --veil: rgb(24 21 17 / 92%); --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 6px 20px rgb(0 0 0 / 60%);
+  --dark-page: #141414; --dark-pages: invert(.9) hue-rotate(180deg) brightness(.8); color-scheme: dark;
+}
+/* The theme stops at the canvas when the reader wants pages as they were published. */
+:root[data-canvas=plain] .stage { --desk: #d9dee2; --dot: #bcc4cb; --on-desk: #56606b; --on-desk-faint: #6d7781; }
+:root[data-canvas=plain]:is([data-theme=dusk], [data-theme=night]) .stage { --desk: #aeb4ba; --dot: #969da4; --on-desk: #2a3037; --on-desk-faint: #454d55; }
+
+/* Toned pages: white takes the theme's paper colour and everything darker stays. */
+:root[data-canvas=tinted] .page-holder::after { content: ""; position: absolute; inset: 0; background: var(--page); mix-blend-mode: multiply; pointer-events: none; }
+:root[data-canvas=tinted] .page { background: var(--page); }
+
+/* Dark pages: lightness is turned round and hues stay, while photos keep their own colours. */
+:root[data-canvas=dark] {
+  & .page { background: var(--dark-page); box-shadow: 0 0 0 .5px rgb(255 255 255 / 16%); }
+  & .page-wait { color: #4a4f55; }
+  & .page-retry { background: var(--surface); }
+  & .page-drawing, & .picture.is-light { filter: var(--dark-pages); }
+  & .page-photo, & .picture:not(.is-light) { filter: brightness(.88); }
+  & .layer-marks { mix-blend-mode: normal; opacity: .36; }
+  /* Notes keep their colour as a dark shade of it. */
+  & .note { background-image: linear-gradient(rgb(22 24 27 / 78%), rgb(22 24 27 / 78%)); border-color: rgb(255 255 255 / 14%); }
+  & .note-text { color: var(--ink); }
+  & .note-text.is-empty { color: var(--ink-3); }
+  & .note-kind { color: var(--ink-2); }
+  & .textbox.is-editing, & .formula.is-editing .formula-view { background: rgb(0 0 0 / 45%); }
+}
+:root:is([data-theme=dusk], [data-theme=night]) :is(.paper img, .paper-blank) { filter: brightness(.82); }
+
+.theme-menu { width: 252px; }
+.theme-menu .menu-label { padding-top: 6px; }
+.theme-sample { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 6px; font: 600 12px/1 "IBM Plex Sans", sans-serif; flex: none; }
+.theme-name { display: grid; flex: 1; line-height: 1.3; }
+.theme-name small { font-size: 12px; color: var(--ink-3); white-space: normal; }

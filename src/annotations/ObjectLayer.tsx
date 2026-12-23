@@ -4,6 +4,8 @@ import { noteKind } from '../model/types';
 import { useWorkspace, visibleItems } from '../store/workspace';
 import { DocumentHeaders } from '../canvas/DocumentHeader';
 import { assets } from '../db/repository';
+import { mostlyWhite } from '../pdf/photos';
+import { shown, useTheme } from '../theme';
 import { useView } from '../store/view';
 import { RichText, texToHtml } from '../ui/RichText';
 import { NoteKindPicker } from './NoteKindPicker';
@@ -54,6 +56,7 @@ interface ItemProps<T> { item: T; left: number; top: number }
 const Picture = memo(function Picture({ item, left, top }: ItemProps<ImageAnnotation>) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [light, setLight] = useState(false);
   useEffect(() => {
     let made = '';
     let gone = false;
@@ -67,7 +70,7 @@ const Picture = memo(function Picture({ item, left, top }: ItemProps<ImageAnnota
   }, [item.asset]);
   const style = { left, top, width: item.w, height: item.h, opacity: item.opacity };
   return url
-    ? <img className="picture" src={url} alt={item.name || 'Picture'} draggable={false} style={style} data-id={item.id} />
+    ? <img className={`picture${light ? ' is-light' : ''}`} onLoad={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; if (w && h) setLight(mostlyWhite(e.currentTarget, { x: 0, y: 0, w, h })); }} src={url} alt={item.name || 'Picture'} draggable={false} style={style} data-id={item.id} />
     : <div className="picture is-waiting" style={style} data-id={item.id}>{failed && 'This picture is missing from storage.'}</div>;
 });
 
@@ -138,11 +141,12 @@ const PROMPTS: Record<NoteAnnotation['kind'], string> = {
 };
 
 const TextBox = memo(function TextBox({ item, left, top }: ItemProps<TextAnnotation>) {
+  const dark = useTheme((s) => s.dark);
   const editing = useWorkspace((s) => s.editing === item.id);
   const body = useSettledHeight(item.id, item.size, 2, [item.text, item.w, item.size, editing]);
   return (
     <div
-      className={`textbox${editing ? ' is-editing' : ''}`} style={{ left, top, width: item.w, color: item.color, fontSize: item.size }}
+      className={`textbox${editing ? ' is-editing' : ''}`} style={{ left, top, width: item.w, color: shown(item.color, dark), fontSize: item.size }}
       data-id={item.id} {...(editing ? { 'data-interactive': true } : {})}
     >
       <div ref={body} dir="auto">
@@ -162,15 +166,16 @@ const SNIPPETS: [string, string][] = [
 ];
 
 const Formula = memo(function Formula({ item, left, top }: ItemProps<MathAnnotation>) {
+  const dark = useTheme((s) => s.dark);
   const editing = useWorkspace((s) => s.editing === item.id);
-  const shown = useRef<HTMLDivElement>(null);
+  const view = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const [size, setSize] = useState({ w: item.w, h: item.h });
   const { html, error } = useMemo(() => texToHtml(item.latex || '\\square', true), [item.latex]);
 
   // The box is as large as the formula it holds.
   useLayoutEffect(() => {
-    const el = shown.current;
+    const el = view.current;
     if (!el || error) return;
     const w = el.offsetWidth, h = el.offsetHeight;
     if (!w || !h) return;
@@ -191,8 +196,8 @@ const Formula = memo(function Formula({ item, left, top }: ItemProps<MathAnnotat
   };
 
   return (
-    <div className={`formula${editing ? ' is-editing' : ''}`} style={{ left, top, color: item.color }} data-id={item.id} {...(editing ? { 'data-interactive': true } : {})}>
-      <div ref={shown} className="formula-view" style={{ fontSize: item.size }}>
+    <div className={`formula${editing ? ' is-editing' : ''}`} style={{ left, top, color: shown(item.color, dark) }} data-id={item.id} {...(editing ? { 'data-interactive': true } : {})}>
+      <div ref={view} className="formula-view" style={{ fontSize: item.size }}>
         {error ? <code className="formula-raw">{item.latex}</code> : <span dangerouslySetInnerHTML={{ __html: html }} />}
       </div>
       {editing && (

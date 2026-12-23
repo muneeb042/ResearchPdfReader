@@ -1,5 +1,6 @@
 import type { PDFPageProxy, RenderTask } from './pdfjs';
 import type { Rect } from '../model/types';
+import { findPhotos } from './photos';
 
 /** Larger bitmaps than this make phones and older laptops drop pages, so sharpness beyond it comes from a detail tile. */
 export const MAX_PAGE_PIXELS = 9_000_000;
@@ -11,11 +12,13 @@ export interface RenderJob {
   /** Part of the page to draw, in page space. Whole page when absent. */
   clip?: Rect;
   priority: number;
+  /** Also find the photos on the page. */
+  photos?: boolean;
 }
 
 interface Queued extends RenderJob {
   canvas: HTMLCanvasElement;
-  resolve(): void;
+  resolve(photos: Rect[]): void;
   reject(error: unknown): void;
   cancelled: boolean;
   task?: RenderTask;
@@ -29,9 +32,9 @@ export class PageRenderer {
   private running = 0;
   constructor(private doc: { getPage(number: number): Promise<PDFPageProxy> }, private concurrency = 2) {}
 
-  render(canvas: HTMLCanvasElement, job: RenderJob): { done: Promise<void>; cancel(): void } {
+  render(canvas: HTMLCanvasElement, job: RenderJob): { done: Promise<Rect[]>; cancel(): void } {
     let entry!: Queued;
-    const done = new Promise<void>((resolve, reject) => {
+    const done = new Promise<Rect[]>((resolve, reject) => {
       entry = { ...job, canvas, resolve, reject, cancelled: false };
     });
     this.queue.push(entry);
@@ -59,7 +62,7 @@ export class PageRenderer {
     }
   }
 
-  private async draw(job: Queued) {
+  private async draw(job: Queued): Promise<Rect[]> {
     const page = await this.doc.getPage(job.page + 1);
     if (job.cancelled) throw new RenderCancelled();
     const full = page.getViewport({ scale: job.scale });
@@ -69,13 +72,14 @@ export class PageRenderer {
       : full;
     job.canvas.width = Math.max(1, Math.round(clip ? clip.w * job.scale : full.width));
     job.canvas.height = Math.max(1, Math.round(clip ? clip.h * job.scale : full.height));
-    job.task = page.render({ canvas: job.canvas, viewport });
+    job.task = page.render({ canvas: job.canvas, viewport, recordImages: job.photos ?? false });
     try {
       await job.task.promise;
     } catch (error) {
       if (job.cancelled) throw new RenderCancelled();
       throw error;
     }
+    return job.photos ? findPhotos(job.canvas, page.imageCoordinates as ArrayLike<number> | null, { w: full.width / job.scale, h: full.height / job.scale }) : [];
   }
 }
 

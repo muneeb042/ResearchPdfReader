@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronsUpDown, Copy, StickyNote, Strikethrough, Trash2, Underline } from 'lucide-react';
+import { shown, useTheme } from '../theme';
 import { expandInDocument, useWorkspace } from '../store/workspace';
 import { useView } from '../store/view';
 import { useLive } from '../canvas/live';
@@ -90,6 +91,7 @@ function ItemBar() {
   if (!place || !items.length || editing || busy) return null;
 
   const { commit, removeSelected } = useWorkspace.getState();
+  const { dark } = useTheme.getState();
   const colors = items.every((a) => a.type === 'markup' && a.kind === 'highlight' || a.type === 'ink' && a.marker) ? HIGHLIGHTS : INKS;
   const recolor = (color: string) => commit(items.filter((a) => a.type !== 'note' && a.type !== 'image').map((a) => ({ ...a, color })));
 
@@ -98,7 +100,7 @@ function ItemBar() {
       {items.some((a) => a.type !== 'note' && a.type !== 'image') && (
         <>
           <span className="bar-swatches">
-            {colors.slice(0, 5).map((c) => <button key={c} className="swatch" style={{ background: c }} title="Colour" aria-label={`Colour ${COLOR_NAMES[c]}`} aria-pressed={items.find((a) => a.type !== 'image')?.color === c} onClick={() => recolor(c)} />)}
+            {colors.slice(0, 5).map((c) => <button key={c} className="swatch" style={{ background: shown(c, dark && colors === INKS) }} title="Colour" aria-label={`Colour ${COLOR_NAMES[c]}`} aria-pressed={items.find((a) => a.type !== 'image')?.color === c} onClick={() => recolor(c)} />)}
           </span>
           <i className="bar-line" />
         </>

@@ -4,6 +4,8 @@ import { capital, documentAt, pageName } from '../store/documents';
 import { useView } from '../store/view';
 import { useTools } from '../store/tools';
 import { X } from 'lucide-react';
+import { useTheme } from '../theme';
+import { withPhotos } from '../pdf/photos';
 import { pageScale, RenderCancelled } from '../pdf/renderer';
 import { intersects, visibleWorld } from './viewport';
 import type { Rect } from '../model/types';
@@ -17,6 +19,7 @@ const dpr = () => Math.min(window.devicePixelRatio || 1, 2.5);
 export const PageView = memo(function PageView({ page }: { page: number }) {
   const placed = useWorkspace((s) => s.layout.byPage.get(page));
   const renderer = useWorkspace((s) => s.session?.renderer);
+  const dark = useTheme((s) => s.dark);
   const holder = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -37,8 +40,10 @@ export const PageView = memo(function PageView({ page }: { page: number }) {
     let drawnScale = 0;
     let detailKey = '';
     let gone = false;
+    let photos: Rect[] = [];
+    let base: Promise<unknown> = Promise.resolve();
 
-    const place = (canvas: HTMLCanvasElement, kind: 'base' | 'detail', clip?: Rect) => {
+    const place = (canvas: HTMLElement, kind: 'base' | 'detail', clip?: Rect) => {
       const host = holder.current;
       if (!host) return;
       canvas.className = `page-bitmap page-${kind}`;
@@ -61,12 +66,14 @@ export const PageView = memo(function PageView({ page }: { page: number }) {
       if (Math.abs(scale - drawnScale) / scale > 0.02) {
         job?.cancel();
         const canvas = document.createElement('canvas');
-        const current = renderer.render(canvas, { page, scale, priority: distance });
+        const current = renderer.render(canvas, { page, scale, priority: distance, photos: dark });
         job = current;
-        current.done.then(() => {
+        base = current.done.catch(() => {});
+        current.done.then((found) => {
           if (gone) return;
           drawnScale = scale;
-          place(canvas, 'base');
+          photos = found;
+          place(withPhotos(canvas, photos), 'base');
           setState('ready');
         }, (error) => {
           if (gone || error instanceof RenderCancelled) return;
@@ -86,7 +93,11 @@ export const PageView = memo(function PageView({ page }: { page: number }) {
         const canvas = document.createElement('canvas');
         const current = renderer.render(canvas, { page, scale: wanted, clip, priority: distance + 1 });
         detailJob = current;
-        current.done.then(() => { if (!gone) { detailKey = key; place(canvas, 'detail', clip); } }, () => {});
+        Promise.all([current.done, base]).then(() => {
+          if (gone || detailJob !== current) return;
+          detailKey = key;
+          place(withPhotos(canvas, photos, { x: clip.x / size.w, y: clip.y / size.h, w: clip.w / size.w, h: clip.h / size.h }), 'detail', clip);
+        }, () => {});
       } else if (detail) { detail.remove(); detailKey = ''; }
     };
 
@@ -96,7 +107,7 @@ export const PageView = memo(function PageView({ page }: { page: number }) {
       timer = setTimeout(refresh, 140);
     });
     return () => { gone = true; stop(); clearTimeout(timer); job?.cancel(); detailJob?.cancel(); };
-  }, [renderer, page, width, height, attempt]);
+  }, [renderer, page, width, height, attempt, dark]);
 
   if (!placed) return null;
   return (
