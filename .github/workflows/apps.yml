@@ -1,7 +1,7 @@
 name: Apps
 on:
   push:
-    branches: [main, apps]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,6 +29,28 @@ jobs:
         with: { name: windows-pictures, path: test-output/*.png, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with: { name: Marginalia for Windows, path: release/Marginalia-Setup.exe }
+
+  # Puts the tested installer on the Releases page, once for each version in package.json.
+  release:
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    concurrency: release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Marginalia for Windows, path: installer }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          TAG="v$(node -p "require('./package.json').version")"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is already released."; exit 0; fi
+          (cd installer && sha256sum Marginalia-Setup.exe)
+          gh release create "$TAG" installer/Marginalia-Setup.exe --target "$GITHUB_SHA" --latest --title "Marginalia ${TAG#v} for Windows" --notes "Download **Marginalia-Setup.exe** below and open it. It needs 64-bit Windows 10 or 11.
+
+          The installer isn't signed with a paid certificate, so Windows may warn about an unknown publisher. Choose **More info**, then **Run anyway**.
+
+          Your papers and notes stay on your computer, in Documents, in a folder named Marginalia."
 
   ipad:
     runs-on: macos-latest

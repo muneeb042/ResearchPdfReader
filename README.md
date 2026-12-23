@@ -6,11 +6,11 @@ Read, mark up and question research papers on an open canvas. Papers sit on a wi
 
 ### Windows
 
-Open the newest green run under [Actions, Apps](https://github.com/muneeb042/ResearchPdfReader/actions/workflows/apps.yml), sign in to GitHub, and download **Marginalia for Windows** at the foot of the page. Unzip it and run `Marginalia-Setup.exe`.
+**[Download Marginalia for Windows](https://github.com/muneeb042/ResearchPdfReader/releases/latest/download/Marginalia-Setup.exe)** and open it. Every version is on the [Releases page](https://github.com/muneeb042/ResearchPdfReader/releases).
 
 The installer isn't signed with a paid certificate, so Windows warns about an unknown publisher the first time. Choose **More info**, then **Run anyway**.
 
-To build it yourself on Windows, with [Node.js](https://nodejs.org) 24: `npm install`, then `npm run desktop:installer`. The installer lands in `release`.
+To build it yourself on Windows, with [Node.js](https://nodejs.org) 24: `npm install`, then `npm run desktop:installer`. The installer lands in `release`. To publish a new version, raise `version` in `package.json` and push to `main`: once the Windows tests pass, the installer goes on the Releases page by itself.
 
 ### iPad
 
