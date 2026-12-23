@@ -655,7 +655,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       const { layout: now } = get();
       const own = rowRect(now, start), beside = rowRect(now, page), { stage } = useView.getState();
       const both = own && beside && stage.w >= 700 ? fit(union([own, beside])!, stage, 'page') : null;
-      if (both && both.zoom >= 0.3) useView.getState().animateTo(both); else get().goToPage(start);
+      if (both && both.zoom >= 0.2) useView.getState().animateTo(both); else get().goToPage(start);
     },
     moveDocument(id, by, done) {
       const { session, layout } = get();

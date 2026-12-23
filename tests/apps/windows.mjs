@@ -79,7 +79,10 @@ await page.getByTestId('add-files').setInputFiles(extra);
 const name = page.locator('.document-name.is-added');
 await name.waitFor();
 await page.waitForTimeout(1500);
-const place = async () => { const a = await page.locator('.page').first().boundingBox(), b = await page.locator('.page[data-page="5"]').boundingBox(); return { x: b.x - a.x, y: b.y - a.y, w: a.width }; };
+const place = async () => {
+  await page.locator('.page[data-page="5"]').waitFor();
+  const a = await page.locator('.page[data-page="1"]').boundingBox(), b = await page.locator('.page[data-page="5"]').boundingBox(); return { x: b.x - a.x, y: b.y - a.y, w: a.width };
+};
 const beside = await place();
 assert.ok(beside.x >= beside.w, 'it starts to the right of the paper');
 await page.screenshot({ path: join(shots, 'windows-added.png') });
@@ -97,7 +100,6 @@ await app.evaluate(({ clipboard }) => clipboard.writeText('Pasted from a web pag
 await page.keyboard.press('Control+v');
 await page.locator('.note', { hasText: 'Pasted from a web page' }).waitFor();
 await page.keyboard.press('Escape');
-await page.getByRole('button', { name: 'Fit page' }).click().catch(() => {});
 await page.waitForTimeout(800);
 await page.screenshot({ path: join(shots, 'windows-pasted.png') });
 
