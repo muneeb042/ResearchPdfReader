@@ -118,7 +118,7 @@ const Note = memo(function Note({ item, left, top }: ItemProps<NoteAnnotation>) 
   const body = useSettledHeight(item.id, item.h, 15, [item.text, item.w, editing]);
   return (
     <div
-      className="note" style={{ left, top, width: item.w, height: item.h, background: item.color }}
+      className="note" style={{ left, top, width: item.w, height: item.h, backgroundColor: item.color }}
       data-id={item.id} data-kind={item.kind} {...(editing ? { 'data-interactive': true } : {})}
     >
       <div ref={body} className="note-inner">

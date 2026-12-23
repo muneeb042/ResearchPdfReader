@@ -93,7 +93,10 @@ const moved = await place();
 assert.ok(Math.abs(moved.x - beside.x - 60) < 4 && Math.abs(moved.y - beside.y - 90) < 4, 'it went where it was dragged');
 
 step('paste a picture and some text');
-await app.evaluate(({ clipboard, nativeImage }) => clipboard.writeImage(nativeImage.createFromBitmap(Buffer.alloc(200 * 100 * 4, 160), { width: 200, height: 100 })));
+await app.evaluate(({ clipboard, ClipboardItem, nativeImage }) => {
+  const png = nativeImage.createFromBitmap(Buffer.alloc(200 * 100 * 4, 160), { width: 200, height: 100 }).toPNG();
+  return clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
+});
 await page.keyboard.press('Control+v');
 await page.locator('img.picture').waitFor();
 await app.evaluate(({ clipboard }) => clipboard.writeText('Pasted from a web page'));
