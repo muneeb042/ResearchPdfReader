@@ -71,9 +71,9 @@ export function BottomBar() {
       </div>
       <i className="bar-line" />
       <div className="bottom-group" role="group" aria-label="Zoom">
-        <button className="icon" aria-label="Zoom out" title="Zoom out (−)" onClick={() => w.zoomTo(useView.getState().zoom / 1.2)}><Minus /></button>
+        <button className="icon zoom-step" aria-label="Zoom out" title="Zoom out (−)" onClick={() => w.zoomTo(useView.getState().zoom / 1.2)}><Minus /></button>
         <button className="zoom" title="Actual size (0)" onClick={() => w.zoomTo(1)}>{zoom}%</button>
-        <button className="icon" aria-label="Zoom in" title="Zoom in (+)" onClick={() => w.zoomTo(useView.getState().zoom * 1.2)}><Plus /></button>
+        <button className="icon zoom-step" aria-label="Zoom in" title="Zoom in (+)" onClick={() => w.zoomTo(useView.getState().zoom * 1.2)}><Plus /></button>
         <button className="icon" aria-label="Fit page" title="Fit page (1)" onClick={() => w.fitView('page')}><Maximize /></button>
         <button className="icon" aria-label="Fit width" title="Fit width (2)" onClick={() => w.fitView('width')}><MoveHorizontal /></button>
       </div>

@@ -307,6 +307,7 @@ output { font: 12px "IBM Plex Mono", monospace; color: var(--ink-2); min-width: 
 .outline-item em { font-style: normal; color: var(--ink-3); }
 .outline-item:hover { background: var(--hover); color: var(--ink); }
 .outline-item[aria-current] { color: var(--accent); font-weight: 500; }
+.notes > .quiet { padding: 10px 8px; }
 .outline-item.is-removed { opacity: .5; }
 .outline-item.is-removed em { text-decoration: line-through; }
 .outline > .quiet { padding: 8px; }
@@ -387,3 +388,6 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; backg
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 .form-error { color: var(--danger); font-size: 13.5px; }
 .dialog-inner .form-error { margin-top: 10px; }
+
+/* A phone pinches to zoom, and needs the room for the page menu. */
+@media (max-width: 440px) { .bottom .zoom-step { display: none; } }
