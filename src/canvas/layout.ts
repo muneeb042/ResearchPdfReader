@@ -11,32 +11,46 @@ export interface Layout {
   placed: PlacedPage[];
   byPage: Map<number, PlacedPage>;
   bounds: Rect;
-  pageCount: number;
+  /** Every page that hasn't been removed, in reading order. */
+  order: number[];
 }
 
 /** Room needed between the two pages of a spread, keyed by the left page's index. */
 export type Gutters = ReadonlyMap<number, number>;
 
+/** Pages left on the canvas. A record that would leave none is ignored. */
+export function shownPages(count: number, removed: Iterable<number> = []): number[] {
+  const gone = new Set(removed);
+  const all = Array.from({ length: count }, (_, i) => i);
+  const left = all.filter((page) => !gone.has(page));
+  return left.length ? left : all;
+}
+
+/** The page itself, or when it was removed, the next one still there. */
+export const nearestShown = (order: readonly number[], page: number) => order.find((p) => p >= page) ?? order.at(-1) ?? 0;
+
 /** Places pages in world space (PDF points). Rows are centred on x = 0. */
-export function computeLayout(pages: Size[], mode: LayoutMode, current: number, gutters: Gutters = new Map()): Layout {
+export function computeLayout(pages: Size[], mode: LayoutMode, current: number, gutters: Gutters = new Map(), order = shownPages(pages.length)): Layout {
   const placed: PlacedPage[] = [];
   if (mode === 'single') {
-    const size = pages[current];
+    const size = order.includes(current) ? pages[current] : undefined;
     if (size) placed.push({ page: current, x: -size.w / 2, y: 0, ...size });
   } else if (mode === 'continuous') {
     let y = 0;
-    pages.forEach((size, page) => {
+    for (const page of order) {
+      const size = pages[page]!;
       placed.push({ page, x: -size.w / 2, y, ...size });
       y += size.h + ROW_GAP;
-    });
+    }
   } else {
     let y = 0;
-    for (let page = 0; page < pages.length; page += 2) {
+    for (let i = 0; i < order.length; i += 2) {
+      const page = order[i]!, mate = order[i + 1];
       const left = pages[page]!;
-      const right = pages[page + 1];
+      const right = mate === undefined ? undefined : pages[mate];
       const gap = Math.max(PAGE_GAP, gutters.get(page) ?? 0);
       placed.push({ page, x: -gap / 2 - left.w, y, ...left });
-      if (right) placed.push({ page: page + 1, x: gap / 2, y, ...right });
+      if (right) placed.push({ page: mate!, x: gap / 2, y, ...right });
       y += Math.max(left.h, right?.h ?? 0) + ROW_GAP;
     }
   }
@@ -45,8 +59,15 @@ export function computeLayout(pages: Size[], mode: LayoutMode, current: number, 
     placed,
     byPage: new Map(placed.map((p) => [p.page, p])),
     bounds: union(placed) ?? { x: 0, y: 0, w: 0, h: 0 },
-    pageCount: pages.length,
+    order,
   };
+}
+
+/** The page and, in two-page view, the one beside it, left first. */
+export function rowOf(layout: Layout, page: number): number[] {
+  if (layout.mode !== 'double') return [page];
+  const at = layout.order.indexOf(page);
+  return at < 0 ? [page] : layout.order.slice(at - (at % 2), at - (at % 2) + 2);
 }
 
 export function union(rects: Rect[]): Rect | null {

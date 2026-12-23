@@ -208,18 +208,21 @@ export function eraseInk(a: InkAnnotation, at: Point, radius: number): number[][
 }
 
 /** How far notes reach into the gap of a two-page spread, so the gap can open to fit them. */
-export function spreadGutters(items: Iterable<Annotation>, pages: { w: number; h: number }[], max = 520): Map<number, number> {
+export function spreadGutters(items: Iterable<Annotation>, pages: { w: number; h: number }[], order: readonly number[] = pages.map((_, i) => i), max = 520): Map<number, number> {
   const right = new Map<number, number>();
   const left = new Map<number, number>();
+  const place = new Map(order.map((page, i) => [page, i]));
   for (const a of items) {
     if (a.type === 'markup' || a.type === 'line') continue;
     const size = pages[a.page];
-    if (!size) continue;
+    const at = place.get(a.page);
+    if (!size || at === undefined) continue;
     const r = a.type === 'ink' ? inkRect(a) : a;
     // Items that begin on the page only spill over; items out in the margin need the room.
     const middle = r.x + r.w / 2;
-    if (a.page % 2 === 0 && middle > size.w) right.set(a.page, Math.max(right.get(a.page) ?? 0, r.x + r.w - size.w));
-    if (a.page % 2 === 1 && middle < 0) left.set(a.page - 1, Math.max(left.get(a.page - 1) ?? 0, -r.x));
+    if (at % 2 === 0 && middle > size.w) right.set(a.page, Math.max(right.get(a.page) ?? 0, r.x + r.w - size.w));
+    const mate = order[at - 1]!;
+    if (at % 2 === 1 && middle < 0) left.set(mate, Math.max(left.get(mate) ?? 0, -r.x));
   }
   const gutters = new Map<number, number>();
   for (const page of new Set([...right.keys(), ...left.keys()])) {

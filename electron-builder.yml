@@ -3,7 +3,6 @@ productName: Marginalia
 directories: { output: release, buildResources: build }
 # Everything is bundled, so no packages go along.
 files: [dist/**, dist-electron/**, package.json, "!node_modules/**"]
-extraResources: [{ from: build/marginalia.mcpb, to: marginalia.mcpb }]
 electronLanguages: [en-US]
 win:
   icon: build/icon.png

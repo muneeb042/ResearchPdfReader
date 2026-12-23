@@ -1,7 +1,10 @@
 import type { Annotation, Id } from '../model/types';
 
 export interface Change { before: Annotation | null; after: Annotation | null }
-export interface Entry { changes: Map<Id, Change>; key?: string; at: number }
+/** Which pages were off the canvas before and after a step. */
+export interface PageChange { before: number[]; after: number[] }
+export interface Entry { changes: Map<Id, Change>; pages?: PageChange; key?: string; at: number }
+export interface Step { values: [Id, Annotation | null][]; removedPages?: number[] }
 
 const LIMIT = 400;
 
@@ -25,29 +28,38 @@ export class History {
       last.at = now;
       return;
     }
-    this.done.push({ changes: new Map(changes), at: now, ...(key ? { key } : {}) });
+    this.add({ changes: new Map(changes), at: now, ...(key ? { key } : {}) });
+  }
+
+  recordPages(pages: PageChange) {
+    this.undone = [];
+    this.add({ changes: new Map(), pages, at: Date.now() });
+  }
+
+  private add(entry: Entry) {
+    this.done.push(entry);
     if (this.done.length > LIMIT) this.done.shift();
   }
 
-  undo(): [Id, Annotation | null][] | null {
+  undo(): Step | null {
     const entry = this.done.pop();
     if (!entry) return null;
     this.undone.push(entry);
-    return [...entry.changes].map(([id, c]) => [id, c.before]);
+    return { values: [...entry.changes].map(([id, c]) => [id, c.before]), ...(entry.pages ? { removedPages: entry.pages.before } : {}) };
   }
 
-  redo(): [Id, Annotation | null][] | null {
+  redo(): Step | null {
     const entry = this.undone.pop();
     if (!entry) return null;
     delete entry.key;
     this.done.push(entry);
-    return [...entry.changes].map(([id, c]) => [id, c.after]);
+    return { values: [...entry.changes].map(([id, c]) => [id, c.after]), ...(entry.pages ? { removedPages: entry.pages.after } : {}) };
   }
 
   /** Forgets an item entirely, as when an empty text box is abandoned. */
   forget(id: Id) {
     for (const list of [this.done, this.undone]) for (const e of list) e.changes.delete(id);
-    this.done = this.done.filter((e) => e.changes.size);
-    this.undone = this.undone.filter((e) => e.changes.size);
+    this.done = this.done.filter((e) => e.changes.size || e.pages);
+    this.undone = this.undone.filter((e) => e.changes.size || e.pages);
   }
 }

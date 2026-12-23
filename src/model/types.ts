@@ -146,9 +146,12 @@ export interface Workspace {
   page: number;
   /** Extra room between spread pages, fixed when two-page view was chosen so nothing shifts on reopening. */
   gutters?: [number, number][];
+  /** Pages taken off this canvas, by index. The PDF and what was written on them are kept. */
+  removedPages?: number[];
   createdAt: number;
 }
 
+/** Conversations from version 1.0. Nothing shows them now, but they are kept and backed up. */
 export interface ContextItem {
   id: Id;
   kind: 'text' | 'region' | 'note';

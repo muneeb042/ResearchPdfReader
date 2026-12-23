@@ -1,7 +1,7 @@
 {
   "name": "Marginalia",
   "short_name": "Marginalia",
-  "description": "Read, mark up and question research papers on an open canvas.",
+  "description": "Read and mark up research papers on an open canvas.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

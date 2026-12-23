@@ -1,10 +1,8 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, safeStorage, screen, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, screen, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
-import { createApp } from '../server/app.js';
 import { LibraryFolder, replace } from './folder.js';
-import { envFor, type SavedKey } from './keys.js';
 
 const SCHEME = 'marginalia';
 const HOME = `${SCHEME}://app/`;
@@ -28,14 +26,9 @@ const data = (name: string) => join(app.getPath('userData'), name);
 const root = process.env.MARGINALIA_TEST_DIR ? join(process.env.MARGINALIA_TEST_DIR, 'library') : join(app.getPath('documents'), 'Marginalia');
 const library = new LibraryFolder(root, (path) => shell.trashItem(path));
 
-async function savedKey(): Promise<SavedKey | null> {
-  try { return JSON.parse(safeStorage.decryptString(await readFile(data('key.bin')))) as SavedKey; } catch { return null; }
-}
-
 async function serve(request: Request): Promise<Response> {
   const url = new URL(request.url);
   if (url.host !== 'app') return new Response(null, { status: 404 });
-  if (url.pathname.startsWith('/api/')) return createApp(envFor(await savedKey())).fetch(request);
   const path = normalize(join(pages, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)));
   if (!path.startsWith(pages + sep)) return new Response(null, { status: 404 });
   try {
@@ -45,11 +38,9 @@ async function serve(request: Request): Promise<Response> {
   } catch { return new Response(null, { status: 404 }); }
 }
 
-/** Only the reader's browser and Claude's app are ever opened from here. */
+/** Links open in the reader's browser, never in the app. */
 function openOutside(address: string) {
-  if (/^https:\/\//.test(address) || address.startsWith('claude://claude.ai/new?')) void shell.openExternal(address).catch(() => {
-    if (window) void dialog.showMessageBox(window, { type: 'info', message: 'Claude’s Windows app is not installed.', detail: 'Install it from claude.ai/download, or turn off “Claude can open my papers” in the assistant.' });
-  });
+  if (/^https:\/\//.test(address)) void shell.openExternal(address).catch(() => {});
 }
 
 const isId = (id: unknown): id is string => typeof id === 'string' && /^[a-z0-9-]{8,64}$/i.test(id);
@@ -61,11 +52,6 @@ function handle<A extends unknown[], R>(name: string, work: (...args: A) => R) {
 }
 const withId = (id: string) => { if (!isId(id)) throw new Error('Not a paper id.'); return id; };
 
-/** Tells Claude's extension, which runs outside this app, where the papers are and which one is open. */
-let current: unknown = null;
-let stateWrite: Promise<unknown> = Promise.resolve();
-const writeState = () => (stateWrite = stateWrite.then(() => replace(data('state.json'), JSON.stringify({ library: root, current }))).catch(() => {}));
-
 function connect() {
   handle('list', () => library.list());
   handle('write', (id: string, title: string, files: { record: string; notes: string; pdf?: ArrayBuffer }) => library.write(withId(id), String(title), files));
@@ -76,16 +62,7 @@ function connect() {
     if (!dir) throw new Error('This paper is not in the library folder yet.');
     shell.showItemInFolder(join(dir, 'paper.pdf'));
   });
-  handle('setCurrent', (value: { paperId: string; page: number; selection: string } | null) => { current = value; return writeState(); });
-  handle('installClaudeExtension', () => shell.openPath(app.isPackaged ? join(process.resourcesPath, 'marginalia.mcpb') : join(app.getAppPath(), 'build', 'marginalia.mcpb')));
-  handle('saveKey', async (provider: SavedKey['provider'], key: string) => {
-    if (provider !== 'gemini' && provider !== 'anthropic') throw new Error('Unknown provider.');
-    if (!key.trim()) return rm(data('key.bin'), { force: true });
-    if (!safeStorage.isEncryptionAvailable()) throw new Error('This computer can’t encrypt the key, so it was not saved.');
-    await replace(data('key.bin'), safeStorage.encryptString(JSON.stringify({ provider, key: key.trim() })));
-  });
   handle('copyText', (text: string) => clipboard.writeText(String(text)));
-  handle('readText', () => clipboard.readText());
 }
 
 function savedBounds() {
@@ -138,7 +115,8 @@ else {
     session.defaultSession.setPermissionRequestHandler((_c, permission, done) => done(allowed.has(permission)));
     session.defaultSession.setPermissionCheckHandler((_c, permission) => allowed.has(permission));
     connect();
-    await writeState();
+    // Left by version 1.0, which had an assistant.
+    for (const name of ['key.bin', 'state.json']) void rm(data(name), { force: true }).catch(() => {});
     open();
   });
 }

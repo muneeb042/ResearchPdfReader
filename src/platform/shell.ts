@@ -14,19 +14,9 @@ export interface Shell {
   remove(id: string): Promise<void>;
   /** Shows the paper's file in the system's file manager. */
   showPdf?(id: string): Promise<void>;
-  /** Tells Claude's extension what is on screen. */
-  setCurrent?(current: Current | null): Promise<void>;
-  /** Hands the bundled extension to Claude's desktop app. Resolves to a message when that fails. */
-  installClaudeExtension?(): Promise<string>;
-  /** Stores a key encrypted by the system. An empty key removes it. */
-  saveKey?(provider: KeyProvider, key: string): Promise<void>;
   copyText?(text: string): Promise<void>;
-  readText?(): Promise<string>;
-  copyImage?(dataUrl: string): Promise<void>;
   saveFile?(data: Blob, name: string): Promise<void>;
 }
-export type KeyProvider = 'gemini' | 'anthropic';
-export interface Current { paperId: string; page: number; selection: string }
 
 declare global { interface Window { marginaliaDesktop?: Shell } }
 

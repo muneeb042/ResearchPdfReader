@@ -9,7 +9,7 @@ import {
   eraseInk, hits, isBox, isMovable, lineWorld, reanchor, resize, topHit, translate, worldBounds,
 } from '../annotations/geometry';
 import { makeInk, makeLine, makeMarkup, makeMath, makeShape, makeText, noteAt, rectFrom } from '../annotations/create';
-import { nearestPage, pageAt, toPage, toWorld, union, type PlacedPage } from './layout';
+import { nearestPage, pageAt, rowOf, toPage, toWorld, union, type PlacedPage } from './layout';
 import { intersects, screenToWorld, zoomAt, type Viewport } from './viewport';
 import { HANDLES, handlePoint, type Handle } from './paint';
 import { useLive } from './live';
@@ -44,14 +44,12 @@ type Gesture =
   | { kind: 'anchor'; id: Id }
   | { kind: 'marquee'; start: Point; keep: Set<Id> }
   | { kind: 'text'; anchor: TextPosition; unit: Granularity | 'word'; mark: boolean; moved: boolean; startedAt: Point }
-  | { kind: 'region'; start: Point; page: PlacedPage }
   | { kind: 'press'; at: Point; timer: ReturnType<typeof setTimeout>; view: Viewport; item: Annotation | null };
 
-const DRAWING: Tool[] = ['pen', 'marker', 'eraser', 'shape', 'region', 'markup'];
+const DRAWING: Tool[] = ['pen', 'marker', 'eraser', 'shape', 'markup'];
 const TAP_SLOP = 5;
 const round = (n: number) => Math.round(n * 100) / 100;
 
-export interface RegionCapture { page: number; rect: Rect }
 
 /**
  * Turns pointer, wheel and touch input into canvas actions. It holds one gesture at a time
@@ -66,7 +64,6 @@ export class CanvasController {
 
   constructor(
     private origin: () => { left: number; top: number },
-    private onRegion: (capture: RegionCapture) => void = () => {},
   ) {}
 
   get active() { return this.gesture !== null; }
@@ -135,17 +132,13 @@ export class CanvasController {
         return;
       case 'shape': return this.startShape(world, e);
       case 'markup': return this.startText(world, true, e);
-      case 'region': {
-        const page = nearestPage(w.layout, world);
-        if (page) this.begin({ kind: 'region', start: world, page });
-        return;
-      }
       case 'note': {
         const at = toPage(w.layout, world);
         if (!at) return;
         const under = topHit(visibleItems(w), w.layout, world, this.slop(e.pointerType));
         // The gap inside a spread has no room for a note, so it counts as part of the page.
-        const inGap = w.layout.mode === 'double' && (at.page % 2 === 0 ? at.x > 0 : at.x < 0) && w.layout.byPage.has(at.page ^ 1);
+        const row = rowOf(w.layout, at.page);
+        const inGap = row.length === 2 && (row[0] === at.page ? at.x > 0 : at.x < 0);
         noteAt(w.layout, at, inGap || pageAt(w.layout, world) !== null, under?.type === 'markup' ? under : null);
         useTools.getState().setTool('select');
         return;
@@ -433,10 +426,6 @@ export class CanvasController {
         if (page && typeof index === 'number') this.extendText(g, { page: page.page, index });
         return;
       }
-      case 'region': {
-        const r = rectFrom(g.start, world);
-        useLive.setState({ region: r });
-      }
     }
   }
 
@@ -547,14 +536,6 @@ export class CanvasController {
       case 'end': w.commit([g.item]); break;
       case 'anchor': this.dropAnchor(g.id, this.world(e)); break;
       case 'text': this.finishText(g); break;
-      case 'region': {
-        const live = useLive.getState().region;
-        const page = live && (pageAt(w.layout, { x: live.x + live.w / 2, y: live.y + live.h / 2 }) ?? g.page);
-        if (live && page && live.w > 8 && live.h > 8) {
-          this.onRegion({ page: page.page, rect: { ...live, x: live.x - page.x, y: live.y - page.y } });
-          useTools.getState().setTool('select');
-        }
-      }
     }
     this.end();
   }
@@ -582,7 +563,7 @@ export class CanvasController {
 
   private end() {
     this.gesture = null;
-    useLive.setState({ ink: null, marquee: null, region: null, eraser: null, anchor: null, busy: false, cursor: this.restingCursor() });
+    useLive.setState({ ink: null, marquee: null, eraser: null, anchor: null, busy: false, cursor: this.restingCursor() });
     if (useWorkspace.getState().drafts) useWorkspace.getState().setDrafts(null);
   }
 
@@ -604,7 +585,7 @@ export class CanvasController {
     const { tool } = useTools.getState();
     switch (tool) {
       case 'hand': return 'grab';
-      case 'pen': case 'marker': case 'shape': case 'region': return 'crosshair';
+      case 'pen': case 'marker': case 'shape': return 'crosshair';
       case 'eraser': return 'none';
       case 'markup': return 'text';
       case 'note': return 'copy';

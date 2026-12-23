@@ -8,13 +8,14 @@ import { AnnotationSaver, type SaveState } from '../db/saver';
 import { openPdf, type PDFDocumentProxy } from '../pdf/pdfjs';
 import { PageRenderer } from '../pdf/renderer';
 import { extractPaperText, rangeQuads, rangeText, type PaperText, type TextRange } from '../pdf/text';
-import { computeLayout, toWorld, union, type Layout } from '../canvas/layout';
+import { computeLayout, nearestShown, rowOf, shownPages, toWorld, union, type Layout } from '../canvas/layout';
 import { fit, screenToWorld, visibleWorld, type FitMode, type Viewport } from '../canvas/viewport';
 import { reanchor, spreadGutters, worldBounds, isMovable, translate } from '../annotations/geometry';
-import { History, type Change } from './history';
+import { History, type Change, type Step } from './history';
 import { useLibrary } from './library';
 import { useUi } from './ui';
 import { useView } from './view';
+import { listPages } from '../ui/pageRanges';
 
 export interface TextSelection { range: TextRange; quads: PageRect[]; text: string }
 
@@ -72,6 +73,9 @@ interface WorkspaceState {
   setTextRange(range: TextRange | null): void;
   removeSelected(): void;
   duplicate(ids: Iterable<Id>): void;
+  /** Takes pages off this canvas. The PDF and everything written on them stay. */
+  removePages(pages: number[]): void;
+  restorePages(pages?: number[]): void;
   /** Adds copies of items, on the current page if they came from another one. */
   paste(items: Annotation[]): void;
 
@@ -87,6 +91,8 @@ let textAbort: AbortController | null = null;
 let viewTimer: ReturnType<typeof setTimeout> | undefined;
 let readTimer: ReturnType<typeof setTimeout> | undefined;
 let nextZ = Date.now();
+/** Latest write of which pages are off the canvas. */
+let pagesWrite: Promise<unknown> = Promise.resolve();
 
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('paper-workspace');
 
@@ -114,10 +120,56 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     const { session, annotations } = get();
     if (!session) return emptyLayout;
     const pages = session.paper.pages;
-    const gutters = mode === 'double' ? spreadGutters(annotations.values(), pages) : new Map<number, number>();
+    const order = shownPages(pages.length, session.workspace.removedPages);
+    const gutters = mode === 'double' ? spreadGutters(annotations.values(), pages, order) : new Map<number, number>();
     session.workspace.gutters = [...gutters];
-    return computeLayout(pages, mode, page, gutters);
+    return computeLayout(pages, mode, page, gutters, order);
   };
+
+  /** Lays the canvas out without the given pages. What was on screen stays put when it can. */
+  const showPages = (removed: number[], goTo?: number) => {
+    const { session, layout: old, page: current } = get();
+    if (!session) return;
+    const workspace = { ...session.workspace, removedPages: removed };
+    set({ session: { ...session, workspace, workspaces: session.workspaces.map((w) => (w.id === workspace.id ? workspace : w)) } });
+    const order = shownPages(session.paper.pages.length, removed);
+    const page = goTo ?? nearestShown(order, current);
+    const layout = relayout(old.mode, page);
+    const selection = new Set([...get().selection].filter((id) => onCanvas(get().annotations.get(id)!, order)));
+    set({ layout, page, selection, drafts: null, textSelection: null, flash: null });
+    // When the page being read goes, the next one takes its place.
+    const before = old.byPage.get(current), after = layout.byPage.get(page)!;
+    const v = useView.getState();
+    if (before && goTo === undefined) v.set({ x: v.x, y: v.y + after.y - before.y, zoom: v.zoom });
+    else get().goToPage(page, { animate: false });
+    void persistView();
+  };
+  const savePages = () => {
+    const { session } = get();
+    if (!session) return;
+    const { id } = session.workspace;
+    pagesWrite = repo.workspaces.update(id, { removedPages: [...removedPages(get())] }).then(
+      () => channel?.postMessage(id),
+      (error) => { console.error(error); useUi.getState().toast('This change to the pages could not be saved.', { tone: 'error' }); },
+    );
+  };
+  const changePages = (next: number[], goTo?: number) => {
+    const after = [...new Set(next)].sort((a, b) => a - b);
+    history.recordPages({ before: [...removedPages(get())], after });
+    showPages(after, goTo);
+    savePages();
+    set(historyFlags());
+  };
+  const apply = ({ values, removedPages: pages }: Step) => {
+    write(values);
+    if (!pages) return;
+    // Show what came back, so undoing is visible wherever the reader is.
+    showPages(pages, removedPages(get()).find((p) => !pages.includes(p)));
+    savePages();
+  };
+  const offerBack = (page: number) => useUi.getState().toast(`Page ${page + 1} was removed from the canvas`, {
+    action: { label: 'Bring back', run: () => get().restorePages([page]) },
+  });
 
   const savedView = (): SavedView | null => {
     const v = useView.getState();
@@ -163,7 +215,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       const paper = session && useLibrary.getState().papers.find((p) => p.id === session.paper.id);
       if (!paper || get().page !== page) return;
       const seen = new Set(paper.readPages).add(page);
-      if (get().layout.mode === 'double' && page + 1 < paper.pages.length && page % 2 === 0) seen.add(page + 1);
+      const row = rowOf(get().layout, page);
+      if (row[0] === page) for (const p of row) seen.add(p);
       if (seen.size !== paper.readPages.length || paper.currentPage !== page) {
         void useLibrary.getState().patch(paper.id, { currentPage: page, readPages: [...seen].sort((a, b) => a - b) }).catch(() => {});
       }
@@ -177,7 +230,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     if (!session) return;
     get().edit(null);
     await persistView();
-    await saver.flush();
+    await Promise.all([saver.flush(), pagesWrite]);
     textAbort?.abort();
     clearTimeout(readTimer);
     void session.doc.loadingTask.destroy();
@@ -214,10 +267,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
   channel?.addEventListener('message', async (event: MessageEvent<Id>) => {
     const { session, editing, drafts } = get();
     if (!session || session.workspace.id !== event.data || editing || drafts || saver.dirty) return;
-    const items = await repo.annotations.forWorkspace(session.workspace.id);
+    const [items, stored] = await Promise.all([repo.annotations.forWorkspace(session.workspace.id), repo.workspaces.get(session.workspace.id)]);
     if (get().session !== session || saver.dirty) return;
     history = new History();
     set({ annotations: new Map(items.map((a) => [a.id, a])), selection: new Set(), ...historyFlags() });
+    if (String(stored?.removedPages ?? []) !== String(removedPages(get()))) showPages(stored?.removedPages ?? []);
   });
 
   return {
@@ -250,8 +304,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         history = new History();
         nextZ = Math.max(nextZ, ...items.map((a) => a.z));
         const annotations = new Map(items.map((a) => [a.id, a]));
-        const page = Math.min(workspace.page, paper.pages.length - 1);
-        const layout = computeLayout(paper.pages, workspace.layout, page, new Map(workspace.gutters));
+        const order = shownPages(paper.pages.length, workspace.removedPages);
+        const page = nearestShown(order, workspace.page);
+        const layout = computeLayout(paper.pages, workspace.layout, page, new Map(workspace.gutters), order);
         set({
           phase: { kind: 'open' }, annotations, layout, page,
           session: { paper, workspace, workspaces: spaces, doc, renderer: new PageRenderer(doc) },
@@ -305,7 +360,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       saveTabs();
     },
 
-    async flushAll() { await Promise.all([persistView(), saver.flush()]); },
+    async flushAll() { await Promise.all([persistView(), saver.flush(), pagesWrite]); },
 
     setLayout(mode) {
       const { session, page } = get();
@@ -330,6 +385,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       const { session, layout: old } = get();
       if (!session) return;
       const page = Math.min(session.paper.pages.length - 1, Math.max(0, target));
+      if (!old.order.includes(page)) { offerBack(page); return; }
       const view = useView.getState();
       const from = old.byPage.get(get().page);
       const layout = old.mode === 'single' ? relayout('single', page) : old;
@@ -354,8 +410,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     },
 
     jumpTo(quads) {
-      const first = quads[0];
-      if (!first) return;
+      const first = quads.find((q) => get().layout.order.includes(q.page));
+      if (!first) { if (quads[0]) offerBack(quads[0].page); return; }
       if (!get().layout.byPage.has(first.page)) get().goToPage(first.page, { animate: false });
       const { layout } = get();
       const area = union(quads.filter((q) => q.page === first.page).map((q) => {
@@ -410,7 +466,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         if (d < bestDistance - 0.5) { best = p.page; bestDistance = d; }
       }
       // Either page of a spread counts as current, so asking for page 4 shows 4.
-      if (layout.mode === 'double' && Math.floor(best / 2) === Math.floor(page / 2)) best = page;
+      if (rowOf(layout, best).includes(page)) best = page;
       setPage(best);
     },
 
@@ -449,8 +505,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       saver.queue([[id, next]]);
     },
 
-    undo() { const values = history.undo(); if (values) write(values); },
-    redo() { const values = history.redo(); if (values) write(values); },
+    undo() { const step = history.undo(); if (step) apply(step); },
+    redo() { const step = history.redo(); if (step) apply(step); },
     setDrafts: (drafts) => set({ drafts }),
 
     select(ids) {
@@ -481,12 +537,32 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     setTextRange(range) {
       const { text } = get();
       if (!range || !text) { if (get().textSelection) set({ textSelection: null }); return; }
-      const quads = rangeQuads(text, range);
-      set({ selection: new Set(), textSelection: quads.length ? { range, quads, text: rangeText(text, range) } : null });
+      const { order } = get().layout;
+      const quads = rangeQuads(text, range).filter((q) => order.includes(q.page));
+      const words = splitByPage(range).filter((r) => order.includes(r.from.page));
+      const whole = words.length === range.to.page - range.from.page + 1 ? [range] : words;
+      set({ selection: new Set(), textSelection: quads.length ? { range, quads, text: whole.map((r) => rangeText(text, r)).filter(Boolean).join('\n\n') } : null });
     },
 
     removeSelected() {
       get().commit([...get().selection].map((id) => ({ remove: id })));
+    },
+
+    removePages(pages) {
+      const { session, layout } = get();
+      const going = layout.order.filter((p) => pages.includes(p));
+      if (!session || !going.length) return;
+      if (going.length === layout.order.length) { useUi.getState().toast('The last page has to stay on the canvas.'); return; }
+      get().edit(null);
+      changePages([...removedPages(get()), ...going]);
+      useUi.getState().toast(`${going.length === 1 ? 'Page' : 'Pages'} ${listPages(going)} removed from the canvas`, { action: { label: 'Bring back', run: () => { if (get().session?.workspace.id === session.workspace.id) get().restorePages(going); } } });
+    },
+    restorePages(pages) {
+      const removed = removedPages(get());
+      const back = pages ? removed.filter((p) => pages.includes(p)) : removed;
+      if (!back.length) return;
+      get().edit(null);
+      changePages(removed.filter((p) => !back.includes(p)), pages ? back[0] : undefined);
     },
 
     duplicate(ids) {
@@ -538,9 +614,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
 
 const rowRect = (layout: Layout, page: number): Rect | null => {
   const own = layout.byPage.get(page);
-  if (!own || layout.mode !== 'double') return own ?? null;
-  const mate = layout.byPage.get(page % 2 ? page - 1 : page + 1);
-  return union(mate ? [own, mate] : [own]);
+  return own ? union(rowOf(layout, page).flatMap((p) => layout.byPage.get(p) ?? [])) : null;
 };
 
 /** Moves line ends tied to items that moved, and unties those whose item was removed. */
@@ -578,6 +652,10 @@ export function followLinks(all: ReadonlyMap<Id, Annotation>, changed: Map<Id, C
 
 const sameEnd = (a: PagePoint, b: PagePoint) => a.page === b.page && a.x === b.x && a.y === b.y;
 
+/** Whether any part of an item is on a page that is still there. */
+export const onCanvas = (a: Annotation, order: readonly number[]) => (a.type === 'markup' ? a.quads.some((q) => order.includes(q.page))
+  : a.type === 'line' ? order.includes(a.from.page) || order.includes(a.to.page) : order.includes(a.page));
+
 /** Items as they should look right now, with any drag in progress applied. */
 export function* visibleItems(s: Pick<WorkspaceState, 'annotations' | 'drafts'>): Generator<Annotation> {
   for (const a of s.annotations.values()) {
@@ -587,5 +665,14 @@ export function* visibleItems(s: Pick<WorkspaceState, 'annotations' | 'drafts'>)
   }
   if (s.drafts) for (const [id, a] of s.drafts) if (a && !s.annotations.has(id)) yield a;
 }
+
+const NONE: readonly number[] = [];
+export const removedPages = (s: Pick<WorkspaceState, 'session'>) => s.session?.workspace.removedPages ?? NONE;
+
+/** One range for each page a selection touches. */
+const splitByPage = ({ from, to }: TextRange): TextRange[] => Array.from({ length: to.page - from.page + 1 }, (_, i) => {
+  const page = from.page + i;
+  return { from: page === from.page ? from : { page, index: 0 }, to: page === to.page ? to : { page, index: Number.MAX_SAFE_INTEGER } };
+});
 
 export const pageCount = (s: WorkspaceState) => s.session?.paper.pages.length ?? 0;

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Annotation, NoteKind } from '../model/types';
 import { NOTE_KINDS, noteKind } from '../model/types';
-import { useWorkspace } from '../store/workspace';
+import { onCanvas, removedPages, useWorkspace } from '../store/workspace';
 import { isNarrow, useUi } from '../store/ui';
 import { RichText } from '../ui/RichText';
 
@@ -12,9 +12,13 @@ export function NotesPanel() {
   const annotations = useWorkspace((s) => s.annotations);
   const selection = useWorkspace((s) => s.selection);
   const [filter, setFilter] = useState<Filter>('all');
-  const written = useMemo(() => [...annotations.values()]
+  const removed = useWorkspace(removedPages);
+  const everything = useMemo(() => [...annotations.values()]
     .filter((a) => a.type === 'markup' || a.type === 'note' || a.type === 'text' || a.type === 'math')
     .sort((a, b) => a.page - b.page || top(a) - top(b)), [annotations]);
+  const written = everything.filter((a) => !removed.length || onCanvas(a, useWorkspace.getState().layout.order));
+  const away = everything.length - written.length;
+  const awayLine = away > 0 && <p className="quiet">{away} more on removed pages. <button className="link" onClick={() => useWorkspace.getState().restorePages()}>Bring all pages back</button></p>;
   const kinds = NOTE_KINDS.filter((k) => written.some((a) => a.type === 'note' && a.kind === k.kind));
   const shown = written.filter((a) => filter === 'all' || (filter === 'highlights' ? a.type === 'markup' : a.type === 'note' && a.kind === filter));
 
@@ -22,6 +26,7 @@ export function NotesPanel() {
     <div className="panel-empty">
       <h3>Your notes will collect here</h3>
       <p>Select text to highlight it or put a note beside it. Press N for a note, or P to write by hand.</p>
+      {awayLine}
     </div>
   );
 
@@ -59,6 +64,7 @@ export function NotesPanel() {
         );
       })}
       {!shown.length && <p className="quiet">Nothing of this kind yet.</p>}
+      {awayLine}
     </div>
   );
 }

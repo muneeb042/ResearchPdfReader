@@ -5,7 +5,6 @@ import { useLibrary } from './store/library';
 import { useTools } from './store/tools';
 import { useUi } from './store/ui';
 import { useWorkspace } from './store/workspace';
-import { useAssistant } from './store/assistant';
 import { recoverFromFolder, watchForFolder } from './platform/folder';
 import { connectShell } from './platform/shell';
 
@@ -14,7 +13,7 @@ export async function start() {
   try {
     await connectShell();
     await recoverFromFolder();
-    await Promise.all([useLibrary.getState().load(), useAssistant.getState().load(), useTools.getState().load(), useUi.getState().load()]);
+    await Promise.all([useLibrary.getState().load(), useTools.getState().load(), useUi.getState().load()]);
     const saved = await settings.get<{ tabs: Id[]; active: Id | null }>('tabs');
     const alive = (id: Id | null) => useLibrary.getState().papers.some((p) => p.id === id && !p.deletedAt);
     if (saved) {

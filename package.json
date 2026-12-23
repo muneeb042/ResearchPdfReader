@@ -8,9 +8,9 @@
   },
   "scripts": {
     "assets": "node scripts/copy-pdf-assets.mjs",
-    "dev": "npm run assets && concurrently -k -n web,api -c blue,green \"vite\" \"tsx watch --env-file-if-exists=.env server/index.ts\"",
+    "dev": "npm run assets && vite",
     "build": "npm run assets && tsc --noEmit && vite build && node scripts/service-worker.mjs",
-    "start": "tsx --env-file-if-exists=.env server/index.ts",
+    "start": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "npm run assets && vitest run",
     "desktop:prepare": "npm run build && node scripts/build-desktop.mjs",
@@ -19,7 +19,6 @@
     "ipad:prepare": "npm run build && cap sync ios"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.24.0",
     "@cantoo/pdf-lib": "^2.11.1",
     "@capacitor/clipboard": "^9.0.3",
     "@capacitor/core": "^9.2.0",
@@ -28,35 +27,25 @@
     "@capacitor/share": "^9.0.3",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",
-    "@hono/node-server": "^2.1.13",
     "dexie": "^4.4.7",
     "fflate": "^0.8.4",
-    "hono": "^5.0.5",
     "katex": "^0.19.1",
     "lucide-react": "^1.95.0",
     "mathjax-full": "^3.2.1",
-    "openai": "^7.80.0",
     "pdfjs-dist": "^6.5.438",
     "perfect-freehand": "^1.2.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-markdown": "^10.1.0",
-    "rehype-katex": "^7.0.1",
-    "remark-gfm": "^4.0.1",
-    "remark-math": "^6.0.0",
-    "tsx": "^4.23.16",
     "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
-    "@modelcontextprotocol/sdk": "^1.32.3",
     "@napi-rs/canvas": "^1.2.1",
     "@types/katex": "^0.16.8",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
-    "concurrently": "^10.1.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
@@ -64,14 +53,13 @@
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2",
-    "zod": "^4.6.7"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "katex": "$katex"
   },
   "productName": "Marginalia",
-  "description": "Read, mark up and question research papers on an open canvas.",
+  "description": "Read and mark up research papers on an open canvas.",
   "author": "Marginalia",
   "main": "dist-electron/main.cjs"
 }

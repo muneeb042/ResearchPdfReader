@@ -27,7 +27,7 @@ export function WorkspaceMenu() {
       {workspaces.length > 1 && (
         <button role="menuitem" className="is-danger" onClick={() => show({
           kind: 'confirm', title: `Delete “${workspace.name}”?`, danger: true, action: 'Delete workspace',
-          body: 'Its annotations, notes and conversation are deleted for good. The paper and its other workspaces stay.', run: () => w.removeWorkspace(),
+          body: 'Its annotations and notes are deleted for good. The paper and its other workspaces stay.', run: () => w.removeWorkspace(),
         })}><span className="menu-tick" />Delete this workspace</button>
       )}
     </Menu>

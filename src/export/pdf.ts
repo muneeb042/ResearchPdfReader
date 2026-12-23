@@ -18,6 +18,8 @@ export interface PdfExportOptions {
   flatten: boolean;
   /** Widen pages so notes beside them are included. */
   margins: boolean;
+  /** Pages to drop from the copy, by index. */
+  leaveOut?: readonly number[];
 }
 
 type Matrix = [number, number, number, number, number, number];
@@ -247,7 +249,9 @@ export async function exportPdf(source: {
   const t = new Drafter(pdf, await pdf.embedFont(StandardFonts.Helvetica), await pdf.embedFont(StandardFonts.HelveticaBold), await import('./math'));
   const items = [...source.annotations].sort((a, b) => layer(a) - layer(b) || a.z - b.z);
 
+  const leaveOut = new Set(options.leaveOut);
   for (let page = 0; page < source.paper.pages.length; page++) {
+    if (leaveOut.has(page)) continue;
     const mine = items.filter((a) => (a.type === 'markup' ? a.quads.some((q) => q.page === page) : a.type === 'line' ? a.from.page === page || a.to.page === page : a.page === page));
     if (!mine.length) continue;
     const layout = pageLayout(source.paper, page);
@@ -286,6 +290,8 @@ export async function exportPdf(source: {
       for (const f of forms) target.node.addAnnot(context.register(context.obj(annotationDict(f.a, f.d, f.ref, page, toPdf, context))));
     }
   }
+  // Last page first, so the ones still to go keep their numbers.
+  for (const page of [...leaveOut].sort((a, b) => b - a)) pdf.removePage(page);
   return pdf.save();
 }
 

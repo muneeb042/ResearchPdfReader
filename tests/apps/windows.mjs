@@ -1,12 +1,10 @@
 // Drives the packaged Windows app the way a reader would. Run after `npm run desktop:installer`.
 import { _electron } from 'playwright-core';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import { mkdtemp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
-import { unzipSync } from 'fflate';
 
 const exe = resolve(process.argv[2]);
 const shots = resolve('test-output');
@@ -26,8 +24,6 @@ await writeFile(sample, await pdf.save());
 
 const launch = async () => {
   const app = await _electron.launch({ executablePath: exe, env });
-  // Nothing outside the app should open during a test.
-  await app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (u) => { globalThis.opened.push(u); }; shell.openPath = async (p) => { globalThis.opened.push(p); return ''; }; });
   const page = await app.firstWindow();
   page.setDefaultTimeout(12_000);
   const problems = [];
@@ -56,41 +52,20 @@ await drag(middle.x + 60, middle.y + 60, 90, 40);
 await page.getByRole('button', { name: 'Select', exact: true }).click();
 await page.waitForTimeout(400);
 
-step('ask in Claude and bring the answer back');
-if (!(await page.getByRole('tab', { name: 'Assistant' }).isVisible())) await page.getByRole('button', { name: 'Side panel' }).click();
-await page.getByRole('tab', { name: 'Assistant' }).click();
-await page.getByLabel('Question').fill('What happens to visual tokens?');
-await page.getByRole('button', { name: 'Send', exact: true }).click();
-await page.getByRole('button', { name: 'Paste the answer' }).waitFor();
-assert.deepEqual(await app.evaluate(() => globalThis.opened), ['https://claude.ai/new']);
-const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
-assert.match(copied, /visual tokens are pruned/);
-assert.match(copied, /What happens to visual tokens\?/);
-await app.evaluate(({ clipboard }) => clipboard.writeText('They are pruned [p. 2: "visual tokens are pruned before the language model"]. Invented [p. 1: "never in this paper"].'));
-await page.getByRole('button', { name: 'Paste the answer' }).click();
-await page.locator('.cite.is-verified').waitFor();
-await page.locator('.cite.is-missing').waitFor();
-await page.screenshot({ path: join(shots, 'windows-assistant.png') });
-
-step('add the extension');
-await page.getByRole('button', { name: 'Let Claude open my papers' }).click();
-await page.getByText('Claude can open my papers').waitFor();
-const extension = (await app.evaluate(() => globalThis.opened)).at(-1);
-assert.match(extension, /marginalia\.mcpb$/);
-await page.getByLabel('Question').fill('And the limits?');
-await page.getByRole('button', { name: 'Send', exact: true }).click();
-await page.waitForTimeout(500);
-assert.match((await app.evaluate(() => globalThis.opened)).at(-1), /^claude:\/\/claude\.ai\/new\?q=Use%20the%20Marginalia%20extension/);
-
-step('save a key, encrypted');
-await page.locator('.where select').selectOption('here');
-await page.getByLabel('Gemini key').fill('not-a-real-key');
-await page.getByRole('button', { name: 'Save key' }).click();
-await page.getByRole('button', { name: 'Remove key' }).waitFor();
-assert.ok(!(await readFile(join(dir, 'app', 'key.bin'))).includes('not-a-real-key'));
-await page.getByRole('button', { name: 'Remove key' }).click();
-await page.getByRole('button', { name: 'Save key' }).waitFor();
-await page.locator('.where select').selectOption('claude');
+step('remove a page and undo it');
+const pages = () => page.locator('.page').evaluateAll((all) => all.map((p) => Number(p.dataset.page)).sort());
+assert.equal(await page.getByRole('tab', { name: 'Assistant' }).count(), 0);
+await page.getByRole('button', { name: 'Remove page 2 from the canvas' }).click();
+await page.getByText('Page 2 removed from the canvas').waitFor();
+assert.ok(!(await pages()).includes(2));
+await page.keyboard.press('Control+z');
+await page.waitForTimeout(300);
+assert.ok((await pages()).includes(2));
+await page.getByRole('button', { name: 'Remove pages' }).click();
+await page.getByRole('menuitem', { name: 'Remove page 2' }).click();
+await page.getByRole('button', { name: /1 removed/ }).waitFor();
+await page.waitForTimeout(600);
+await page.screenshot({ path: join(shots, 'windows-removed.png') });
 
 step('export an annotated PDF');
 await app.evaluate(({ session }, to) => { session.defaultSession.on('will-download', (_e, item) => item.setSavePath(to)); }, join(dir, 'export.pdf'));
@@ -98,6 +73,7 @@ await page.locator('header, [role=toolbar]').getByRole('button', { name: 'Export
 await page.getByRole('button', { name: 'Save PDF' }).click();
 await page.waitForTimeout(4000);
 const exported = await PDFDocument.load(await readFile(join(dir, 'export.pdf')));
+assert.equal(exported.getPageCount(), 3);
 assert.ok(exported.getPage(0).node.Annots()?.size() >= 1, 'the highlight is in the export');
 
 step('files on disk');
@@ -105,7 +81,7 @@ await page.waitForTimeout(2500);
 const [folder] = await readdir(join(dir, 'library'));
 const record = JSON.parse(await readFile(join(dir, 'library', folder, 'marginalia.json'), 'utf8'));
 assert.deepEqual(record.annotations.map((a) => a.type).sort(), ['ink', 'markup']);
-assert.equal(record.messages.length, 3);
+assert.deepEqual(record.workspaces[0].removedPages, [1]);
 assert.ok((await readFile(join(dir, 'library', folder, 'paper.pdf'))).equals(await readFile(sample)));
 
 step('close and reopen');
@@ -119,20 +95,15 @@ await page.locator('.entry').first().waitFor();
 await page.waitForTimeout(2000);
 await page.screenshot({ path: join(shots, 'windows-reopened.png') });
 
-step('Claude’s side reads the open paper');
-const connector = join(dir, 'server.mjs');
-await writeFile(connector, unzipSync(await readFile(extension))['server.mjs']);
-const child = execFile(process.execPath, [connector], { env: { ...process.env, MARGINALIA_DATA: join(dir, 'app') } });
-let out = '';
-child.stdout.on('data', (d) => { out += d; });
-for (const m of [
-  { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } },
-  { method: 'notifications/initialized' },
-  { id: 2, method: 'tools/call', params: { name: 'read_paper', arguments: { from_page: 2, to_page: 2 } } },
-]) child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
-await new Promise((r) => setTimeout(r, 2500));
-child.kill();
-assert.match(out, /Page 2, line 1: visual tokens/);
+step('the page is still off, and comes back with what was written on it');
+assert.ok(!(await pages()).includes(2));
+await page.getByRole('button', { name: /1 removed/ }).click();
+await page.getByRole('menuitem', { name: 'Bring back page 2' }).click();
+await page.waitForTimeout(300);
+assert.ok((await pages()).includes(2));
+await page.waitForTimeout(2500);
+const after = JSON.parse(await readFile(join(dir, 'library', folder, 'marginalia.json'), 'utf8'));
+assert.deepEqual(after.annotations.map((a) => [a.type, a.page]).sort(), [['ink', 1], ['markup', 0]]);
 
 await app.close();
 assert.deepEqual(problems, []);

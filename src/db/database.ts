@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import type { Annotation, ChatMessage, Collection, Folder, Id, Paper, Workspace } from '../model/types';
 
 export interface StoredFile { paperId: Id; data: ArrayBuffer }
-/** Plain text by page, kept so search and the assistant can use papers that are not open. */
+/** Plain text by page, kept so search can use papers that are not open. */
 export interface StoredText { paperId: Id; pages: string[] }
 export interface Setting { key: string; value: unknown }
 

@@ -5,8 +5,9 @@ import type { Paper } from '../model/types';
 import { files } from '../db/repository';
 import { useUi, type Dialog } from '../store/ui';
 import { useLibrary } from '../store/library';
-import { useWorkspace } from '../store/workspace';
-import { useAssistant } from '../store/assistant';
+import { onCanvas, removedPages, useWorkspace } from '../store/workspace';
+import { shownPages } from '../canvas/layout';
+import { listPages } from './pageRanges';
 import { shell } from '../platform/shell';
 import { SHORTCUTS } from './keyboard';
 import { copyText, download, safeName } from './clipboard';
@@ -85,12 +86,19 @@ function ExportDialog() {
   const count = useWorkspace((s) => s.annotations.size);
   const [style, setStyle] = useState<'editable' | 'flat'>('editable');
   const [margins, setMargins] = useState(true);
-  const [chat, setChat] = useState(false);
+  const removed = useWorkspace(removedPages);
+  const [without, setWithout] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const talk = useAssistant((s) => s.messages.length > 0);
   if (!session) return null;
   const paper = useLibrary.getState().papers.find((p) => p.id === session.paper.id) ?? session.paper;
+
+  const leaveOut = without ? removed : [];
+  const written = () => {
+    const { annotations } = useWorkspace.getState();
+    const order = shownPages(paper.pages.length, leaveOut);
+    return [...annotations.values()].filter((a) => onCanvas(a, order));
+  };
 
   const makePdf = async () => {
     setBusy(true); setError('');
@@ -98,7 +106,7 @@ function ExportDialog() {
       const data = await files.get(paper.id);
       if (!data) throw new Error('This paper’s file is missing from storage.');
       const { exportPdf } = await load(import('../export/pdf'));
-      const bytes = await exportPdf({ data, doc: session.doc, paper, annotations: [...useWorkspace.getState().annotations.values()] }, { flatten: style === 'flat', margins });
+      const bytes = await exportPdf({ data, doc: session.doc, paper, annotations: written() }, { flatten: style === 'flat', margins, leaveOut });
       await download(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), `${safeName(paper.title)} (annotated).pdf`);
       close();
     } catch (e) {
@@ -109,24 +117,25 @@ function ExportDialog() {
   const withMarkdown = (use: (text: string) => unknown) => markdown().then(use, (e: Error) => setError(e.message));
   const markdown = async () => {
     const { exportMarkdown } = await load(import('../export/markdown'));
-    const w = useWorkspace.getState();
-    return exportMarkdown({ paper, workspace: session.workspace.name, annotations: [...w.annotations.values()], text: w.text, ...(chat ? { messages: useAssistant.getState().messages } : {}) });
+    return exportMarkdown({ paper, workspace: session.workspace.name, annotations: written(), text: useWorkspace.getState().text });
   };
 
   return (
     <Modal title="Export">
+      {removed.length > 0 && (
+        <label className="choice"><input type="checkbox" checked={without} onChange={(e) => setWithout(e.target.checked)} /><span>Leave out removed pages<small>{removed.length === 1 ? 'Page' : 'Pages'} {listPages(removed)}, with what is written there.</small></span></label>
+      )}
       <section className="export">
         <h3>Annotated PDF</h3>
         <label className="choice"><input type="radio" name="style" checked={style === 'editable'} onChange={() => setStyle('editable')} /><span>Editable annotations<small>Other PDF readers can select, change or hide them.</small></span></label>
         <label className="choice"><input type="radio" name="style" checked={style === 'flat'} onChange={() => setStyle('flat')} /><span>Flattened<small>Annotations become part of the page and look the same everywhere.</small></span></label>
         <label className="choice"><input type="checkbox" checked={margins} onChange={(e) => setMargins(e.target.checked)} /><span>Include notes beside the pages<small>Pages that have them are made wider.</small></span></label>
-        {error && <p className="answer-error" role="alert">{error}</p>}
+        {error && <p className="form-error" role="alert">{error}</p>}
         <button className="button button-primary" disabled={busy} onClick={() => void makePdf()}>{busy ? 'Making the PDF…' : 'Save PDF'}</button>
         {!count && <p className="quiet">There are no annotations yet, so this is a plain copy.</p>}
       </section>
       <section className="export">
         <h3>Notes as Markdown</h3>
-        {talk && <label className="choice"><input type="checkbox" checked={chat} onChange={(e) => setChat(e.target.checked)} /><span>Include the conversation with the assistant</span></label>}
         <div className="button-row">
           <button className="button" onClick={() => void withMarkdown(async (text) => { await download(new Blob([text], { type: 'text/markdown' }), `${safeName(paper.title)}.md`); close(); })}>Save .md file</button>
           <button className="button" onClick={() => void withMarkdown((text) => copyText(text, 'Notes copied'))}>Copy</button>
@@ -147,7 +156,7 @@ function BackupDialog() {
   return (
     <Modal title="Back up or restore">
       <p>{shell() ? `Your papers and notes are stored on this device. Each paper is also kept as ordinary files in ${shell()!.folderName}.` : 'Your papers and notes are stored in this browser, on this device.'} A backup is one file with all of them. Keep one somewhere safe, or restore it on another device to carry on there.</p>
-      {error && <p className="answer-error" role="alert">{error}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
       <footer className="footer-split">
         <button className="button" disabled={state !== 'idle'} onClick={() => field.current?.click()}>{state === 'restoring' ? 'Restoring…' : 'Restore a backup'}</button>
         <button className="button button-primary" disabled={state !== 'idle'} onClick={() => void run('saving', async () => {

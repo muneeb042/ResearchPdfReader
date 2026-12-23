@@ -22,6 +22,18 @@ jobs:
           Start-Process -Wait release/Marginalia-Setup.exe -ArgumentList '/S'
           Get-ChildItem "$env:LOCALAPPDATA/Programs"
           node tests/apps/windows.mjs "$env:LOCALAPPDATA/Programs/Marginalia/Marginalia.exe"
+      - name: Update an installed version 1.0.0 that has a paper in it
+        shell: pwsh
+        run: |
+          $app = "$env:LOCALAPPDATA/Programs/Marginalia"
+          Start-Process -Wait "$app/Uninstall Marginalia.exe" -ArgumentList '/S'
+          Start-Sleep 5
+          curl.exe -fsSL -o old.exe https://github.com/muneeb042/ResearchPdfReader/releases/download/v1.0.0/Marginalia-Setup.exe
+          Start-Process -Wait ./old.exe -ArgumentList '/S'
+          node tests/apps/update.mjs before "$app/Marginalia.exe" "$env:RUNNER_TEMP/reader"
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Process -Wait release/Marginalia-Setup.exe -ArgumentList '/S'
+          node tests/apps/update.mjs after "$app/Marginalia.exe" "$env:RUNNER_TEMP/reader"
       - run: node tests/apps/print-pictures.mjs
         if: always()
       - uses: actions/upload-artifact@v4
@@ -50,7 +62,7 @@ jobs:
 
           The installer isn't signed with a paid certificate, so Windows may warn about an unknown publisher. Choose **More info**, then **Run anyway**.
 
-          Your papers and notes stay on your computer, in Documents, in a folder named Marginalia."
+          Your papers and notes stay on your computer, in Documents, in a folder named Marginalia. To update, close Marginalia and run the new installer. Your papers stay."
 
   ipad:
     runs-on: macos-latest

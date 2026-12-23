@@ -58,8 +58,6 @@ export function ipadShell(): Shell {
       if (name) await Filesystem.rmdir({ path: name, directory, recursive: true });
     },
     copyText: (text) => Clipboard.write({ string: text }),
-    readText: async () => (await Clipboard.read()).value,
-    copyImage: (image) => Clipboard.write({ image }),
     async saveFile(data, name) {
       const { uri } = await Filesystem.writeFile({ path: name, data: (await toDataUrl(data)).split(',')[1]!, directory: Directory.Cache });
       // Closing the share sheet without choosing is not a failure.

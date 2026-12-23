@@ -85,12 +85,6 @@ export function paintOverlay(ctx: CanvasRenderingContext2D, seen: Rect): boolean
     ctx.fillRect(live.marquee.x, live.marquee.y, live.marquee.w, live.marquee.h);
     ctx.strokeRect(live.marquee.x, live.marquee.y, live.marquee.w, live.marquee.h);
   }
-  if (live.region) {
-    const r = live.region;
-    ctx.fillStyle = 'rgba(20,28,38,.22)';
-    ctx.beginPath(); ctx.rect(seen.x, seen.y, seen.w, seen.h); ctx.rect(r.x, r.y, r.w, r.h); ctx.fill('evenodd');
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = px * 1.5; ctx.strokeRect(r.x, r.y, r.w, r.h);
-  }
   if (live.eraser) {
     ctx.strokeStyle = 'rgba(30,36,44,.75)'; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = px;
     ctx.beginPath(); ctx.arc(live.eraser.at.x, live.eraser.at.y, live.eraser.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

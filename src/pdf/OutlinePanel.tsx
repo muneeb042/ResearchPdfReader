@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { pageCount, useWorkspace } from '../store/workspace';
+import { pageCount, removedPages, useWorkspace } from '../store/workspace';
 import { useLibrary } from '../store/library';
 import { isNarrow, useUi } from '../store/ui';
 import { authorLine } from '../library/PaperRow';
@@ -36,6 +36,7 @@ export function OutlinePanel() {
   const text = useWorkspace((s) => s.text);
   const page = useWorkspace((s) => s.page);
   const pages = useWorkspace(pageCount);
+  const removed = useWorkspace(removedPages);
   const paper = useLibrary((s) => s.papers.find((p) => p.id === paperId));
   const [bookmarks, setBookmarks] = useState<Entry[] | null>(null);
 
@@ -60,7 +61,7 @@ export function OutlinePanel() {
         </div>
       )}
       {entries.map((e, i) => (
-        <button key={`${e.page}-${i}`} className="outline-item" style={{ paddingLeft: 12 + (e.level - 1) * 14 }} aria-current={i === current ? 'true' : undefined}
+        <button key={`${e.page}-${i}`} className={`outline-item ${removed.includes(e.page) ? 'is-removed' : ''}`} title={removed.includes(e.page) ? 'This page was removed from the canvas' : undefined} style={{ paddingLeft: 12 + (e.level - 1) * 14 }} aria-current={i === current ? 'true' : undefined}
           onClick={() => { useWorkspace.getState().goToPage(e.page, { y: Math.max(1, e.y) }); if (isNarrow()) useUi.getState().toggleSide(false); }}>
           <span>{e.title}</span><em>{e.page + 1}</em>
         </button>

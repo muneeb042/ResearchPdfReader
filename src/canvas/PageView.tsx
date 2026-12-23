@@ -1,6 +1,8 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { useWorkspace } from '../store/workspace';
 import { useView } from '../store/view';
+import { useTools } from '../store/tools';
+import { X } from 'lucide-react';
 import { pageScale, RenderCancelled } from '../pdf/renderer';
 import { intersects, visibleWorld } from './viewport';
 import type { Rect } from '../model/types';
@@ -17,6 +19,9 @@ export const PageView = memo(function PageView({ page }: { page: number }) {
   const holder = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
+  // Out of the way while writing, so a pen never lands on it.
+  const removable = useTools((s) => s.tool === 'select' || s.tool === 'hand');
+  const others = useWorkspace((s) => s.layout.order.length > 1);
   const width = placed?.w, height = placed?.h;
 
   useEffect(() => {
@@ -93,6 +98,9 @@ export const PageView = memo(function PageView({ page }: { page: number }) {
   return (
     <div className="page" style={{ left: placed.x, top: placed.y, width: placed.w, height: placed.h }} data-page={page + 1}>
       <div ref={holder} className="page-holder" />
+      {removable && others && (
+        <button data-interactive className="page-remove" title={`Remove page ${page + 1} from the canvas`} aria-label={`Remove page ${page + 1} from the canvas`} onClick={() => useWorkspace.getState().removePages([page])}><X /></button>
+      )}
       {state === 'loading' && <span className="page-wait">{page + 1}</span>}
       {state === 'failed' && (
         <button data-interactive className="page-retry" onClick={() => { setState('loading'); setAttempt((n) => n + 1); }}>

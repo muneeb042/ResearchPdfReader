@@ -4,7 +4,6 @@ import { visibleItems, useWorkspace } from '../store/workspace';
 import { useView } from '../store/view';
 import { useTools } from '../store/tools';
 import { CanvasController } from './controller';
-import { captureRegion } from '../ai/capture';
 import { useLive } from './live';
 import { visibleWorld, intersects } from './viewport';
 import { paintInks, paintMarks } from './paint';
@@ -39,7 +38,6 @@ export function Stage() {
 
   const controller = useMemo(() => new CanvasController(
     () => stage.current?.getBoundingClientRect() ?? { left: 0, top: 0 },
-    (region) => void captureRegion(region),
   ), []);
   useKeyboard(controller);
 
@@ -65,7 +63,10 @@ export function Stage() {
       const v = useView.getState();
       const seen = visibleWorld(v, v.stage);
       const w = useWorkspace.getState();
-      if (world.current) world.current.style.transform = `translate(${-v.x * v.zoom}px, ${-v.y * v.zoom}px) scale(${v.zoom})`;
+      if (world.current) {
+        world.current.style.transform = `translate(${-v.x * v.zoom}px, ${-v.y * v.zoom}px) scale(${v.zoom})`;
+        world.current.style.setProperty('--zoom', String(v.zoom));
+      }
       if (grid.current) {
         // Dots stay a comfortable distance apart at any zoom.
         let step = 24 * v.zoom;

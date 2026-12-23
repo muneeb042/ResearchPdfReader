@@ -4,7 +4,7 @@ import type {
 import { newId, noteKind } from '../model/types';
 import { takeZ, useWorkspace, type TextSelection } from '../store/workspace';
 import { useTools } from '../store/tools';
-import type { Layout } from '../canvas/layout';
+import { rowOf, type Layout } from '../canvas/layout';
 import { worldBounds } from './geometry';
 
 export const NOTE_WIDTH = 190;
@@ -57,7 +57,7 @@ export function marginSpot(layout: Layout, at: PagePoint, height = NOTE_HEIGHT):
   const page = layout.byPage.get(at.page)!;
   const inSpread = layout.mode === 'double';
   // In a spread the outer margins are the open ones.
-  const leftSide = inSpread ? at.page % 2 === 0 : at.x < page.w * 0.4;
+  const leftSide = inSpread ? rowOf(layout, at.page)[0] === at.page : at.x < page.w * 0.4;
   const x = leftSide ? -NOTE_WIDTH - 22 : page.w + 22;
   let y = at.y - 10;
   const taken = [...useWorkspace.getState().annotations.values()]
@@ -106,14 +106,6 @@ export function noteAt(layout: Layout, at: PagePoint, onPage: boolean, markup: (
   if (!onPage) return commitAndEdit(makeNote({ ...at, x: at.x - 8, y: at.y - 8 }, kind), true);
   const anchor: NoteAnchor = markup ? { ...at, annotationId: markup.id, quote: markup.text.slice(0, 400) } : at;
   return commitAndEdit(makeNote(marginSpot(layout, at), kind, anchor), true);
-}
-
-/** Saves text (such as an assistant answer) as a margin note beside the current page. */
-export function noteFromText(text: string, near?: Point): Id | null {
-  const { session, layout, page } = useWorkspace.getState();
-  if (!session) return null;
-  const id = commitAndEdit(makeNote(marginSpot(layout, { page, x: 9999, y: near?.y ?? 60 }), 'observation', undefined, text), false);
-  return id;
 }
 
 export const rectFrom = (a: Point, b: Point): Rect => ({

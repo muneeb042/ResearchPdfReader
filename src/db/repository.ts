@@ -1,5 +1,5 @@
 import { db } from './database';
-import type { Annotation, ChatMessage, Collection, Folder, Id, Paper, Workspace } from '../model/types';
+import type { Annotation, Collection, Folder, Id, Paper, Workspace } from '../model/types';
 import { newId } from '../model/types';
 
 /** All reads and writes go through here, so the storage engine can be swapped in one place. */
@@ -70,6 +70,7 @@ export const blankWorkspace = (paperId: Id, name: string): Workspace => ({
 });
 
 export const workspaces = {
+  get: (id: Id) => db.workspaces.get(id),
   forPaper: async (paperId: Id) => (await db.workspaces.where({ paperId }).toArray()).sort((a, b) => a.createdAt - b.createdAt),
   put: (workspace: Workspace) => db.workspaces.put(workspace),
   update: (id: Id, patch: Partial<Workspace>) => db.workspaces.update(id, patch),
@@ -92,13 +93,6 @@ export const annotations = {
       if (put.length) await db.annotations.bulkPut(put);
     });
   },
-};
-
-export const messages = {
-  forWorkspace: async (workspaceId: Id) => (await db.messages.where({ workspaceId }).toArray()).sort((a, b) => a.createdAt - b.createdAt),
-  put: (message: ChatMessage) => db.messages.put(message),
-  remove: (id: Id) => db.messages.delete(id),
-  clear: (workspaceId: Id) => db.messages.where({ workspaceId }).delete(),
 };
 
 export const settings = {

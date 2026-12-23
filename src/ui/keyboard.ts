@@ -1,26 +1,26 @@
 import { useEffect } from 'react';
 import type { CanvasController } from '../canvas/controller';
-import { useWorkspace, pageCount } from '../store/workspace';
+import { useWorkspace } from '../store/workspace';
 import { useTools, INKS, type Tool } from '../store/tools';
 import { useUi } from '../store/ui';
 import { useView } from '../store/view';
-import { useAssistant } from '../store/assistant';
 import { useFind } from '../pdf/find';
 import { markSelection, noteOnSelection } from '../annotations/create';
 import { copyText } from './clipboard';
 import type { Annotation } from '../model/types';
+import { rowOf } from '../canvas/layout';
 import { isMovable } from '../annotations/geometry';
 
 export const TOOL_KEYS: Record<string, Tool> = {
-  v: 'select', h: 'hand', l: 'markup', p: 'pen', m: 'marker', e: 'eraser', s: 'shape', n: 'note', t: 'text', q: 'math', r: 'region',
+  v: 'select', h: 'hand', l: 'markup', p: 'pen', m: 'marker', e: 'eraser', s: 'shape', n: 'note', t: 'text', q: 'math',
 };
 
 export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
   { group: 'Tools', keys: [
     ['V', 'Select'], ['H', 'Pan'], ['L', 'Highlight text'], ['P', 'Pen'], ['M', 'Highlighter pen'], ['E', 'Eraser'], ['S', 'Shapes and arrows'],
-    ['N', 'Note'], ['T', 'Text box'], ['Q', 'Formula'], ['R', 'Capture a region for the assistant'],
+    ['N', 'Note'], ['T', 'Text box'], ['Q', 'Formula'],
   ] },
-  { group: 'With text selected', keys: [['L', 'Highlight'], ['U', 'Underline'], ['K', 'Strike through'], ['N', 'Note beside it'], ['A', 'Add to the question'], ['Ctrl C', 'Copy']] },
+  { group: 'With text selected', keys: [['L', 'Highlight'], ['U', 'Underline'], ['K', 'Strike through'], ['N', 'Note beside it'], ['Ctrl C', 'Copy']] },
   { group: 'Editing', keys: [
     ['Ctrl Z', 'Undo'], ['Ctrl Shift Z', 'Redo'], ['Ctrl D', 'Duplicate'], ['Ctrl A', 'Select everything on this page'], ['Delete', 'Delete'], ['Arrows', 'Nudge the selection'], ['Shift', 'Straight lines, square shapes'],
   ] },
@@ -54,7 +54,7 @@ export function handleKey(e: KeyboardEvent, controller: CanvasController): boole
       case 'd': if (!w.selection.size) return false; w.duplicate(w.selection); return true;
       case 'a': {
         if (!w.session) return false;
-        const pages = w.layout.mode === 'double' ? [w.page - (w.page % 2), w.page - (w.page % 2) + 1] : [w.page];
+        const pages = rowOf(w.layout, w.page);
         tools.setTool('select');
         w.select([...w.annotations.values()].filter((a) => a.type !== 'markup' && pages.includes(a.page)).map((a) => a.id));
         return true;
@@ -87,7 +87,6 @@ export function handleKey(e: KeyboardEvent, controller: CanvasController): boole
       case 'u': markSelection('underline', color); return true;
       case 'k': markSelection('strike', color); return true;
       case 'n': noteOnSelection(w.textSelection, tools.styles.note.kind); return true;
-      case 'a': useAssistant.getState().addSelection(); ui.openSide('assistant'); return true;
       case 'enter': return false;
     }
   }
@@ -116,14 +115,14 @@ export function handleKey(e: KeyboardEvent, controller: CanvasController): boole
   const v = useView.getState();
   const pan = (dx: number, dy: number) => v.set({ x: v.x + dx / v.zoom, y: v.y + dy / v.zoom, zoom: v.zoom });
   switch (key) {
-    case 'arrowleft': if (!controller.nudge(-step, 0)) { if (w.layout.mode === 'single') w.goToPage(w.page - 1); else pan(-60, 0); } return true;
-    case 'arrowright': if (!controller.nudge(step, 0)) { if (w.layout.mode === 'single') w.goToPage(w.page + 1); else pan(60, 0); } return true;
+    case 'arrowleft': if (!controller.nudge(-step, 0)) { if (w.layout.mode === 'single') w.goToPage(turn(-1)); else pan(-60, 0); } return true;
+    case 'arrowright': if (!controller.nudge(step, 0)) { if (w.layout.mode === 'single') w.goToPage(turn(1)); else pan(60, 0); } return true;
     case 'arrowup': if (!controller.nudge(0, -step)) pan(0, -60); return true;
     case 'arrowdown': if (!controller.nudge(0, step)) pan(0, 60); return true;
     case 'pageup': w.goToPage(turn(-1)); return true;
     case 'pagedown': w.goToPage(turn(1)); return true;
-    case 'home': w.goToPage(0); return true;
-    case 'end': w.goToPage(pageCount(w) - 1); return true;
+    case 'home': w.goToPage(w.layout.order[0]!); return true;
+    case 'end': w.goToPage(w.layout.order.at(-1)!); return true;
     case '+': case '=': w.zoomTo(v.zoom * 1.2); return true;
     case '-': w.zoomTo(v.zoom / 1.2); return true;
     case '0': w.zoomTo(1); return true;
@@ -137,9 +136,12 @@ export function handleKey(e: KeyboardEvent, controller: CanvasController): boole
 
 /** Page to show when turning by one page, or by one spread in two-page view. */
 export function turn(by: 1 | -1): number {
-  const w = useWorkspace.getState();
-  if (w.layout.mode !== 'double') return w.page + by;
-  return w.page - (w.page % 2) + by * 2;
+  const { layout, page } = useWorkspace.getState();
+  const last = layout.order.length - 1;
+  const at = layout.order.indexOf(page);
+  const next = layout.mode === 'double' ? at - (at % 2) + by * 2 : at + by;
+  // At either end there is nowhere to turn to.
+  return next < 0 || next > last ? page : layout.order[next]!;
 }
 
 export function useKeyboard(controller: CanvasController) {

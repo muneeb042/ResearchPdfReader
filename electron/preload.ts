@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
-const names = ['list', 'write', 'read', 'remove', 'showPdf', 'setCurrent', 'installClaudeExtension', 'saveKey', 'copyText', 'readText'] as const;
+const names = ['list', 'write', 'read', 'remove', 'showPdf', 'copyText'] as const;
 
 contextBridge.exposeInMainWorld('marginaliaDesktop', {
   kind: 'desktop',

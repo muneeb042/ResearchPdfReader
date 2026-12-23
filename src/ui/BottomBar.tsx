@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Minus, MoveHorizontal, Plus, Maximize, Check, LoaderCircle, TriangleAlert } from 'lucide-react';
-import { pageCount, useWorkspace } from '../store/workspace';
+import { ChevronLeft, ChevronRight, Minus, MoveHorizontal, Plus, Maximize, Check, FileMinus, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { pageCount, removedPages, useWorkspace } from '../store/workspace';
 import { useView } from '../store/view';
 import { visibleWorld, intersects } from '../canvas/viewport';
+import { rowOf } from '../canvas/layout';
+import { Menu } from './Menu';
+import { listPages, parsePages } from './pageRanges';
 import { turn } from './keyboard';
+import { useUi } from '../store/ui';
 
 export function BottomBar() {
   const page = useWorkspace((s) => s.page);
@@ -19,19 +23,28 @@ export function BottomBar() {
   const [typed, setTyped] = useState<string | null>(null);
   useEffect(() => setTyped(null), [page]);
   const w = useWorkspace.getState();
-  const double = layout.mode === 'double';
-  const lastShown = double ? Math.min(pages - 1, page - (page % 2) + 1) : page;
+  const removed = useWorkspace(removedPages);
+  const row = rowOf(layout, page);
   const go = () => {
     const n = Number(typed);
     if (typed !== null && Number.isInteger(n) && n >= 1) w.goToPage(n - 1);
     setTyped(null);
   };
 
+  const removeSeveral = () => useUi.getState().show({
+    kind: 'prompt', title: 'Remove pages from the canvas', label: `Pages, such as 3, 8-12 (of ${pages}). The PDF itself doesn’t change.`, value: '', action: 'Remove',
+    run: (text) => {
+      const chosen = parsePages(text, pages);
+      if (chosen) w.removePages(chosen);
+      else useUi.getState().toast(`Use page numbers from 1 to ${pages}, such as ${listPages([2, 7, 8, 9, 10, 11].filter((p) => p < pages)) || '1'}.`, { tone: 'error' });
+    },
+  });
+
   return (
     <footer className="bottom">
       {lost && <button className="bottom-back" onClick={() => w.goToPage(page)}>Back to page {page + 1}</button>}
       <div className="bottom-group" role="group" aria-label="Pages">
-        <button className="icon" aria-label="Previous page" title="Previous page (Page Up)" disabled={double ? page < 2 : page === 0} onClick={() => w.goToPage(turn(-1))}><ChevronLeft /></button>
+        <button className="icon" aria-label="Previous page" title="Previous page (Page Up)" disabled={row[0] === layout.order[0]} onClick={() => w.goToPage(turn(-1))}><ChevronLeft /></button>
         <label className="page-field">
           <input
             value={typed ?? page + 1} inputMode="numeric" aria-label="Page number" size={Math.max(2, String(pages).length)}
@@ -40,7 +53,21 @@ export function BottomBar() {
           />
           <span>of {pages}</span>
         </label>
-        <button className="icon" aria-label="Next page" title="Next page (Page Down)" disabled={lastShown >= pages - 1} onClick={() => w.goToPage(turn(1))}><ChevronRight /></button>
+        <button className="icon" aria-label="Next page" title="Next page (Page Down)" disabled={row.at(-1) === layout.order.at(-1)} onClick={() => w.goToPage(turn(1))}><ChevronRight /></button>
+        <Menu className={`icon ${removed.length ? 'has-removed' : ''}`} label={removed.length ? `Remove or bring back pages (${removed.length} removed)` : 'Remove pages'} button={<><FileMinus />{removed.length > 0 && <em>{removed.length}</em>}</>}>
+          {row.map((p) => <button key={p} role="menuitem" disabled={layout.order.length < 2} onClick={() => w.removePages([p])}>Remove page {p + 1}</button>)}
+          <button role="menuitem" disabled={layout.order.length < 2} onClick={removeSeveral}>Remove several pages…</button>
+          {removed.length > 0 && (
+            <>
+              <hr />
+              <span className="menu-label">Removed from the canvas</span>
+              <span className="menu-list">
+                {removed.map((p) => <button key={p} role="menuitem" onClick={() => w.restorePages([p])}>Bring back page {p + 1}</button>)}
+              </span>
+              {removed.length > 1 && <button role="menuitem" onClick={() => w.restorePages()}>Bring back all {removed.length}</button>}
+            </>
+          )}
+        </Menu>
       </div>
       <i className="bar-line" />
       <div className="bottom-group" role="group" aria-label="Zoom">

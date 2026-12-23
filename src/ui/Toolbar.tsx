@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import {
-  BookOpen, Circle, Crop, Download, Eraser, FileText, Hand, Highlighter, MousePointer2, MoveUpRight, PanelLeft, PanelRight,
+  BookOpen, Circle, Download, Eraser, FileText, Hand, Highlighter, MousePointer2, MoveUpRight, PanelLeft, PanelRight,
   PenLine, Minus, Redo2, ScrollText, Sigma, Slash, Square, StickyNote, Strikethrough, TextSelect, Type, Underline, Undo2, Search, X, Plus as PlusIcon,
 } from 'lucide-react';
 import { useWorkspace } from '../store/workspace';
@@ -31,8 +31,6 @@ const TOOLS: ({ tool: Tool; label: string; key: string; icon: ReactNode } | null
   { tool: 'note', label: 'Note', key: 'N', icon: <StickyNote /> },
   { tool: 'text', label: 'Text box', key: 'T', icon: <Type /> },
   { tool: 'math', label: 'Formula', key: 'Q', icon: <Sigma /> },
-  null,
-  { tool: 'region', label: 'Ask about a figure, table or equation', key: 'R', icon: <Crop /> },
 ];
 
 export function Tabs() {
@@ -232,7 +230,6 @@ export function ToolOptions() {
       );
       break;
     }
-    case 'region': body = <span className="hint">Draw a box around a figure, table or equation to ask about it</span>; break;
   }
   if (!body) return null;
   const draws = tool === 'pen' || tool === 'marker' || tool === 'eraser';

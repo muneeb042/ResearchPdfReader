@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { ChevronsUpDown, Copy, MessageSquareText, StickyNote, Strikethrough, Trash2, Underline } from 'lucide-react';
+import { ChevronsUpDown, Copy, StickyNote, Strikethrough, Trash2, Underline } from 'lucide-react';
 import { useWorkspace } from '../store/workspace';
 import { useView } from '../store/view';
 import { useLive } from '../canvas/live';
 import { COLOR_NAMES, HIGHLIGHTS, INKS, useTools } from '../store/tools';
-import { useAssistant } from '../store/assistant';
-import { useUi } from '../store/ui';
 import { expandRange, type Granularity } from '../pdf/text';
 import { markSelection, noteOnSelection } from './create';
 import { worldBounds } from './geometry';
@@ -45,7 +43,7 @@ function TextBar() {
   const last = selection.quads.at(-1)!;
   const nearEnd = selection.quads.filter((q) => q.page === last.page);
   const rect = union(nearEnd.flatMap((q) => { const p = layout.byPage.get(q.page); return p ? [{ x: p.x + q.x, y: p.y + q.y, w: q.w, h: q.h }] : []; }));
-  const place = useBarPosition(rect, 430);
+  const place = useBarPosition(rect, 350);
   if (!place) return null;
 
   const grow = (unit: Granularity) => {
@@ -54,7 +52,6 @@ function TextBar() {
     setUnitMenu(false);
   };
   const highlight = (color: string) => { setStyle('markup', { color, kind: 'highlight' }); markSelection('highlight', color); };
-  const askAbout = () => { useAssistant.getState().addSelection(); useUi.getState().openSide('assistant'); };
 
   return (
     <div className="bar" style={place} data-interactive role="toolbar" aria-label="Selected text">
@@ -74,8 +71,6 @@ function TextBar() {
           </span>
         )}
       </span>
-      <i className="bar-line" />
-      <button className="bar-ask" title="Add to the question (A)" onClick={askAbout}><MessageSquareText />Ask</button>
     </div>
   );
 }
@@ -92,21 +87,12 @@ function ItemBar() {
   const only = items.length === 1 ? items[0]! : null;
   // Leave room for the link grip that sits above a note.
   const lifted = rect && only?.type === 'note' ? { ...rect, y: rect.y - 26 / useView.getState().zoom, h: rect.h + 26 / useView.getState().zoom } : rect;
-  const place = useBarPosition(lifted, only?.type === 'markup' ? 330 : 220);
+  const place = useBarPosition(lifted, only?.type === 'markup' ? 260 : 150);
   if (!place || !items.length || editing || busy) return null;
 
   const { commit, removeSelected } = useWorkspace.getState();
   const colors = items.every((a) => a.type === 'markup' && a.kind === 'highlight' || a.type === 'ink' && a.marker) ? HIGHLIGHTS : INKS;
   const recolor = (color: string) => commit(items.filter((a) => a.type !== 'note').map((a) => ({ ...a, color })));
-  const askAbout = () => {
-    for (const a of items) {
-      if (a.type === 'markup') useAssistant.getState().addContext({ id: a.id, kind: 'text', page: a.page, text: a.text, quads: a.quads });
-      else if (a.type === 'note' || a.type === 'text') useAssistant.getState().addContext({ id: a.id, kind: 'note', page: a.page, text: a.text });
-      else if (a.type === 'math') useAssistant.getState().addContext({ id: a.id, kind: 'note', page: a.page, text: `$${a.latex}$` });
-    }
-    useUi.getState().openSide('assistant');
-  };
-  const canAsk = items.some((a) => a.type === 'markup' || ((a.type === 'note' || a.type === 'text') && a.text) || (a.type === 'math' && a.latex));
 
   return (
     <div className="bar" style={place} data-interactive role="toolbar" aria-label="Selected items">
@@ -123,7 +109,6 @@ function ItemBar() {
       )}
       {items.every((a) => a.type !== 'markup') && <button className="icon" title="Duplicate (Ctrl+D)" onClick={() => useWorkspace.getState().duplicate(selection)}><Copy /></button>}
       <button className="icon" title="Delete" onClick={removeSelected}><Trash2 /></button>
-      {canAsk && (<><i className="bar-line" /><button className="bar-ask" onClick={askAbout}><MessageSquareText />Ask</button></>)}
     </div>
   );
 }

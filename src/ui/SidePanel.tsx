@@ -1,12 +1,11 @@
 import { X } from 'lucide-react';
 import { useUi, type SideTab } from '../store/ui';
 import { useWorkspace } from '../store/workspace';
-import { AssistantPanel } from '../ai/AssistantPanel';
 import { NotesPanel } from '../annotations/NotesPanel';
 import { OutlinePanel } from '../pdf/OutlinePanel';
 import { Inspector } from '../annotations/Inspector';
 
-const TABS: { tab: SideTab; label: string }[] = [{ tab: 'assistant', label: 'Assistant' }, { tab: 'notes', label: 'Notes' }, { tab: 'outline', label: 'Outline' }];
+const TABS: { tab: SideTab; label: string }[] = [{ tab: 'notes', label: 'Notes' }, { tab: 'outline', label: 'Outline' }];
 
 export function SidePanel() {
   const tab = useUi((s) => s.sideTab);
@@ -19,7 +18,7 @@ export function SidePanel() {
       </div>
       {selected && <Inspector />}
       <div className="side-body" role="tabpanel">
-        {tab === 'assistant' ? <AssistantPanel /> : tab === 'notes' ? <NotesPanel /> : <OutlinePanel />}
+        {tab === 'outline' ? <OutlinePanel /> : <NotesPanel />}
       </div>
     </aside>
   );

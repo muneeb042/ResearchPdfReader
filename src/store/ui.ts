@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Id } from '../model/types';
 import { settings } from '../db/repository';
 
-export type SideTab = 'assistant' | 'notes' | 'outline';
+export type SideTab = 'notes' | 'outline';
 export type Dialog =
   | { kind: 'details'; paperId: Id }
   | { kind: 'export' }
@@ -44,7 +44,7 @@ const save = (s: UiState) => {
 export const useUi = create<UiState>((set, get) => ({
   library: true,
   side: true,
-  sideTab: 'assistant',
+  sideTab: 'notes',
   dialog: null,
   toasts: [],
   find: false,
@@ -74,7 +74,9 @@ export const useUi = create<UiState>((set, get) => ({
     if (isNarrow()) { set({ library: false, side: false }); return; }
     const saved = await settings.get<Pick<UiState, 'library' | 'side' | 'sideTab'>>('ui');
     const both = onePanel() && (!saved || (saved.library && saved.side));
-    set({ ...saved, ...(both ? (saved ? { library: false } : { side: false }) : {}) });
+    // Earlier versions had a third tab.
+    const sideTab = saved?.sideTab === 'outline' ? 'outline' : 'notes';
+    set({ ...saved, sideTab, ...(both ? (saved ? { library: false } : { side: false }) : {}) });
   },
 }));
 

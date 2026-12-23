@@ -25,11 +25,8 @@
   },
   "include": [
     "src",
-    "server",
-    "api",
     "tests",
     "electron",
-    "connector",
     "vite.config.ts"
   ]
 }

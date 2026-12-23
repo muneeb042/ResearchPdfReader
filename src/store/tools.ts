@@ -3,7 +3,7 @@ import type { MarkupKind, NoteKind, ShapeKind } from '../model/types';
 import type { Granularity } from '../pdf/text';
 import { settings } from '../db/repository';
 
-export type Tool = 'select' | 'hand' | 'markup' | 'pen' | 'marker' | 'eraser' | 'shape' | 'note' | 'text' | 'math' | 'region';
+export type Tool = 'select' | 'hand' | 'markup' | 'pen' | 'marker' | 'eraser' | 'shape' | 'note' | 'text' | 'math';
 export type FingerMode = 'auto' | 'draw' | 'pan';
 
 export interface StrokeStyle { color: string; width: number; opacity: number }

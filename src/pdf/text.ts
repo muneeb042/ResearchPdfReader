@@ -407,7 +407,7 @@ export function expandRange(paper: PaperText, range: TextRange, unit: Granularit
   return { from, to: edge(empty ? { ...range.to, index: range.to.index + 1 } : range.to, 'end') };
 }
 
-/** Text whose centre lies inside a rectangle, for captured regions and margin notes. */
+/** Text whose centre lies inside a rectangle, for margin notes. */
 export function textInRect(page: PageText, r: Rect): string {
   const out: string[] = [];
   for (const l of page.lines) {

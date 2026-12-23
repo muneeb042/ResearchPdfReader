@@ -2,13 +2,15 @@ import { useEffect, useRef } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useFind } from '../pdf/find';
 import { useUi } from '../store/ui';
-import { useWorkspace } from '../store/workspace';
+import { removedPages, useWorkspace } from '../store/workspace';
 
 export function FindBar() {
   const { query, hits, current, search, step, clear } = useFind();
   const ready = useWorkspace((s) => s.text !== null);
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => { field.current?.focus(); field.current?.select(); return () => useFind.getState().clear(); }, []);
+  const removed = useWorkspace(removedPages);
+  useEffect(() => useFind.getState().refresh(), [removed]);
   const close = () => { clear(); useUi.getState().setFind(false); };
   return (
     <div className="find" role="search">
