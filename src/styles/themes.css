@@ -51,6 +51,7 @@
   & .note-kind { color: var(--ink-2); }
   & .textbox.is-editing, & .formula.is-editing .formula-view { background: rgb(0 0 0 / 45%); }
 }
+:root:is([data-theme=dusk], [data-theme=night]) .swatch { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 28%); }
 :root:is([data-theme=dusk], [data-theme=night]) :is(.paper img, .paper-blank) { filter: brightness(.82); }
 
 .theme-menu { width: 252px; }
