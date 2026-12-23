@@ -2,14 +2,15 @@ import {
   beginText, clip, concatTransformationMatrix, drawObject, endPath, endText, fill, lineTo, moveTo, PDFDocument, popGraphicsState, pushGraphicsState,
   rectangle, setDashPattern, setFillingRgbColor, setFontAndSize, setGraphicsState, setLineCap, setLineJoin, setLineWidth,
   setStrokingRgbColor, setTextMatrix, showText, StandardFonts, stroke, PDFString, PDFHexString,
-  type PDFFont, type PDFOperator, type PDFRef,
+  type PDFFont, type PDFImage, type PDFOperator, type PDFRef,
 } from '@cantoo/pdf-lib';
-import type { Annotation, Paper, PageRect, Point, Rect } from '../model/types';
+import type { Annotation, Id, Paper, PageRect, Point, Rect, Size } from '../model/types';
 import { noteKind } from '../model/types';
-import type { PDFDocumentProxy } from '../pdf/pdfjs';
+import type { PDFPageProxy } from '../pdf/pdfjs';
+import type { CanvasDocument } from '../store/documents';
 import { inkRect, lineWorld } from '../annotations/geometry';
 import { arrowHead, centrePath, inkOutline, noteLeader, outlinePath } from '../canvas/paint';
-import { computeLayout, union, type Layout } from '../canvas/layout';
+import { pageNumber, union, type Layout, type PlacedGroup } from '../canvas/layout';
 import { pathOperators } from './svgPath';
 import { layoutRich, type TextTools } from './richLayout';
 
@@ -20,6 +21,19 @@ export interface PdfExportOptions {
   margins: boolean;
   /** Pages to drop from the copy, by index. */
   leaveOut?: readonly number[];
+}
+
+export interface PdfExportSource {
+  paper: Pick<Paper, 'pages'>;
+  annotations: Annotation[];
+  /** The paper's own file. */
+  data: ArrayBuffer;
+  /** Pages as PDF.js reads them, counted from 1 through every PDF on the canvas. */
+  doc: { getPage(number: number): Promise<PDFPageProxy> };
+  /** Other PDFs on the canvas. Their pages follow the paper's. */
+  added?: (Pick<CanvasDocument, 'title' | 'start'> & { pages: Size[]; data: ArrayBuffer })[];
+  /** Pictures by the id of their file. */
+  pictures?: ReadonlyMap<Id, { type: string; data: ArrayBuffer }>;
 }
 
 type Matrix = [number, number, number, number, number, number];
@@ -41,7 +55,8 @@ interface Drawing { ops: PDFOperator[]; box: Rect; fonts: Map<string, PDFRef>; s
 
 class Drafter {
   private characters: Set<number>;
-  constructor(private pdf: PDFDocument, private font: PDFFont, private bold: PDFFont, private math: typeof import('./math')) {
+  private embedded = new Map<Id, PDFImage | null>();
+  constructor(private pdf: PDFDocument, private font: PDFFont, private bold: PDFFont, private math: typeof import('./math'), private pictures: PdfExportSource['pictures']) {
     this.characters = new Set(font.getCharacterSet());
   }
 
@@ -112,6 +127,20 @@ class Drafter {
     d.ops.push(pushGraphicsState(), concatTransformationMatrix(w, 0, 0, -h, x - 1, baseline - size * 1.3 + h), drawObject(name), popGraphicsState());
   }
 
+  async picture(d: Drawing, asset: Id, r: Rect, opacity: number): Promise<boolean> {
+    let image = this.embedded.get(asset);
+    if (image === undefined) {
+      const file = this.pictures?.get(asset);
+      image = !file ? null : file.type === 'image/jpeg' ? await this.pdf.embedJpg(file.data) : await this.pdf.embedPng(file.data);
+      this.embedded.set(asset, image);
+    }
+    if (!image) return false;
+    const name = `Im${d.images.size}`;
+    d.images.set(name, image.ref);
+    d.ops.push(pushGraphicsState(), this.state(d, opacity), concatTransformationMatrix(r.w, 0, 0, -r.h, r.x, r.y + r.h), drawObject(name), popGraphicsState());
+    return true;
+  }
+
   /** Wraps a drawing in a form whose matrix maps page space to the PDF's own coordinates. */
   form(d: Drawing, matrix: Matrix): PDFRef {
     const { context } = this.pdf;
@@ -139,12 +168,11 @@ const ellipsePath = (r: Rect) => {
 const rectPath = (r: Rect) => `M ${r.x} ${r.y} L ${r.x + r.w} ${r.y} L ${r.x + r.w} ${r.y + r.h} L ${r.x} ${r.y + r.h} Z`;
 
 /** Layout of one page with its corner at the origin, so world space equals page space. */
-function pageLayout(paper: Paper, page: number): Layout {
-  const layout = computeLayout(paper.pages, 'single', page);
-  const own = layout.byPage.get(page)!;
-  const placed = { ...own, x: 0, y: 0 };
-  return { ...layout, placed: [placed], byPage: new Map([[page, placed]]) };
+function pageLayout(size: Size, page: number, groups: PlacedGroup[]): Layout {
+  const placed = { page, x: 0, y: 0, ...size };
+  return { mode: 'single', placed: [placed], byPage: new Map([[page, placed]]), bounds: placed, order: [page], groups };
 }
+const group = (start: number, count: number): PlacedGroup => ({ id: null, start, count, order: [], shown: start, place: 'right', by: { x: 0, y: 0 }, rect: null });
 
 /** Draws one item on one page. Null when nothing of it is on that page. */
 async function draw(a: Annotation, page: number, layout: Layout, t: Drafter): Promise<Drawing | null> {
@@ -189,7 +217,7 @@ async function draw(a: Annotation, page: number, layout: Layout, t: Drafter): Pr
       if (l.stub !== undefined) {
         const end = layout.byPage.has(a.from.page) ? l.to : l.from;
         const other = end === l.to ? l.from : l.to;
-        t.text(d, `p. ${l.stub + 1}`, end.x + (end.x > other.x ? 5 : -26), end.y + 3, 9, a.color);
+        t.text(d, `p. ${pageNumber(layout, l.stub)}`, end.x + (end.x > other.x ? 5 : -26), end.y + 3, 9, a.color);
       }
       return d;
     }
@@ -225,10 +253,15 @@ async function draw(a: Annotation, page: number, layout: Layout, t: Drafter): Pr
       d.box = grow({ ...a, w: Math.max(a.w, 40) + a.size * 4, h: Math.max(a.h, height) }, 2);
       return d;
     }
+    case 'image': {
+      if (a.page !== page) return null;
+      const d = t.start({ x: a.x, y: a.y, w: a.w, h: a.h });
+      return (await t.picture(d, a.asset, a, a.opacity)) ? d : null;
+    }
   }
 }
 
-const NAMES: Record<Annotation['type'], string> = { ink: 'Ink', markup: 'Highlight', shape: 'Square', line: 'Line', note: 'FreeText', text: 'FreeText', math: 'Stamp' };
+const NAMES: Record<Annotation['type'], string> = { ink: 'Ink', markup: 'Highlight', shape: 'Square', line: 'Line', note: 'FreeText', text: 'FreeText', math: 'Stamp', image: 'Stamp' };
 
 const pdfDate = (time: number) => `D:${new Date(time).toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z`;
 
@@ -236,28 +269,34 @@ const pdfDate = (time: number) => `D:${new Date(time).toISOString().replace(/[-:
  * Builds an annotated copy. The stored PDF is only read; pages keep their original content,
  * and annotations go on top as vectors.
  */
-export async function exportPdf(source: {
-  data: ArrayBuffer; doc: PDFDocumentProxy; paper: Paper; annotations: Annotation[];
-}, options: PdfExportOptions): Promise<Uint8Array> {
-  let pdf: PDFDocument;
-  try {
-    pdf = await PDFDocument.load(source.data.slice(0), { updateMetadata: false });
-  } catch {
-    throw new Error('This PDF is protected or uses a format that can’t be written to, so an annotated copy can’t be made. Markdown export still works.');
-  }
+export async function exportPdf(source: PdfExportSource, options: PdfExportOptions): Promise<Uint8Array> {
+  const read = async (data: ArrayBuffer, name: string) => {
+    try { return await PDFDocument.load(data.slice(0), { updateMetadata: false }); } catch {
+      throw new Error(`${name} is protected or uses a format that can’t be written to, so an annotated copy can’t be made. Markdown export still works.`);
+    }
+  };
+  const pdf = await read(source.data, 'This PDF');
   const { context } = pdf;
-  const t = new Drafter(pdf, await pdf.embedFont(StandardFonts.Helvetica), await pdf.embedFont(StandardFonts.HelveticaBold), await import('./math'));
+  const t = new Drafter(pdf, await pdf.embedFont(StandardFonts.Helvetica), await pdf.embedFont(StandardFonts.HelveticaBold), await import('./math'), source.pictures);
   const items = [...source.annotations].sort((a, b) => layer(a) - layer(b) || a.z - b.z);
 
   const leaveOut = new Set(options.leaveOut);
-  for (let page = 0; page < source.paper.pages.length; page++) {
-    if (leaveOut.has(page)) continue;
+  const own = source.paper.pages.length;
+  const groups = [group(0, own)];
+  const targets = source.paper.pages.flatMap((size, page) => (leaveOut.has(page) ? [] : [{ page, size, target: pdf.getPage(page) }]));
+  for (const it of source.added ?? []) {
+    groups.push(group(it.start, it.pages.length));
+    const kept = it.pages.flatMap((size, i) => (leaveOut.has(it.start + i) ? [] : [{ i, size }]));
+    if (!kept.length) continue;
+    const copies = await pdf.copyPages(await read(it.data, `“${it.title}”`), kept.map((k) => k.i));
+    kept.forEach(({ i, size }, k) => targets.push({ page: it.start + i, size, target: pdf.addPage(copies[k]!) }));
+  }
+  for (const { page, size: pageSize, target } of targets) {
     const mine = items.filter((a) => (a.type === 'markup' ? a.quads.some((q) => q.page === page) : a.type === 'line' ? a.from.page === page || a.to.page === page : a.page === page));
     if (!mine.length) continue;
-    const layout = pageLayout(source.paper, page);
-    const size: Rect = { x: 0, y: 0, ...source.paper.pages[page]! };
+    const layout = pageLayout(pageSize, page, groups);
+    const size: Rect = { x: 0, y: 0, ...pageSize };
     const toPdf = invert((await source.doc.getPage(page + 1)).getViewport({ scale: 1 }).transform as Matrix);
-    const target = pdf.getPage(page);
     const forms: { a: Annotation; d: Drawing; ref: PDFRef }[] = [];
     for (const a of mine) {
       const d = await draw(a, page, layout, t);
@@ -291,18 +330,18 @@ export async function exportPdf(source: {
     }
   }
   // Last page first, so the ones still to go keep their numbers.
-  for (const page of [...leaveOut].sort((a, b) => b - a)) pdf.removePage(page);
+  for (const page of [...leaveOut].filter((p) => p < own).sort((a, b) => b - a)) pdf.removePage(page);
   return pdf.save();
 }
 
 /** Same stacking as on screen: marks under everything, handwriting on top. */
-const layer = (a: Annotation) => (a.type === 'markup' || (a.type === 'ink' && a.marker) ? 0 : a.type === 'note' || a.type === 'text' || a.type === 'math' ? 1 : 2);
+const layer = (a: Annotation) => (a.type === 'markup' || (a.type === 'ink' && a.marker) ? 0 : a.type === 'image' ? 0.5 : a.type === 'note' || a.type === 'text' || a.type === 'math' ? 1 : 2);
 
 function annotationDict(a: Annotation, d: Drawing, ref: PDFRef, page: number, toPdf: Matrix, context: PDFDocument['context']) {
   const r = mapRect(toPdf, d.box);
   const flat = (points: Point[]) => points.flatMap((p) => { const q = apply(toPdf, p); return [q.x, q.y]; });
   const text = (s: string) => PDFHexString.fromText(s);
-  const contents = a.type === 'markup' ? a.comment : a.type === 'note' || a.type === 'text' ? a.text : a.type === 'math' ? a.latex : '';
+  const contents = a.type === 'markup' ? a.comment : a.type === 'note' || a.type === 'text' ? a.text : a.type === 'math' ? a.latex : a.type === 'image' ? a.name : '';
   const common = {
     Type: 'Annot', Subtype: NAMES[a.type], Rect: context.obj([r.x, r.y, r.x + r.w, r.y + r.h]), F: 4,
     C: context.obj(rgb(a.color)), CA: a.opacity, NM: PDFString.of(a.id), M: PDFString.of(pdfDate(a.updatedAt)),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { pageCount, removedPages, useWorkspace } from '../store/workspace';
+import { documents, removedPages, useWorkspace } from '../store/workspace';
 import { useLibrary } from '../store/library';
 import { isNarrow, useUi } from '../store/ui';
 import { authorLine } from '../library/PaperRow';
@@ -31,25 +31,34 @@ async function readBookmarks(doc: PDFDocumentProxy): Promise<Entry[]> {
 }
 
 export function OutlinePanel() {
-  const doc = useWorkspace((s) => s.session?.doc);
+  const source = useWorkspace((s) => s.session?.source);
   const paperId = useWorkspace((s) => s.session?.paper.id);
   const text = useWorkspace((s) => s.text);
   const page = useWorkspace((s) => s.page);
-  const pages = useWorkspace(pageCount);
+  const all = useWorkspace(documents);
   const removed = useWorkspace(removedPages);
   const paper = useLibrary((s) => s.papers.find((p) => p.id === paperId));
-  const [bookmarks, setBookmarks] = useState<Entry[] | null>(null);
+  /** Bookmarks of each PDF on the canvas, by its id. */
+  const [bookmarks, setBookmarks] = useState<ReadonlyMap<string | null, Entry[]>>(new Map());
 
   useEffect(() => {
-    if (!doc) return;
+    if (!source) return;
     let gone = false;
-    setBookmarks(null);
-    readBookmarks(doc).then((b) => { if (!gone) setBookmarks(b); }, () => { if (!gone) setBookmarks([]); });
+    setBookmarks(new Map());
+    for (const d of all) {
+      source.open(d.id).then(readBookmarks).catch(() => []).then((b) => {
+        if (!gone) setBookmarks((m) => new Map(m).set(d.id, b.map((e) => ({ ...e, page: e.page + d.start }))));
+      });
+    }
     return () => { gone = true; };
-  }, [doc]);
+  }, [source, all]);
 
-  const entries: Entry[] = bookmarks?.length ? bookmarks : text?.headings ?? [];
-  const current = entries.findLastIndex((e) => e.page <= page);
+  const parts = all.map((d) => {
+    const own = bookmarks.get(d.id);
+    const inside = (e: { page: number }) => e.page >= d.start && e.page < d.start + d.count;
+    const entries: Entry[] = own?.length ? own : (text?.headings ?? []).filter(inside);
+    return { ...d, entries, reading: !own || !text?.pages.some((p) => p && inside(p)), current: inside({ page }) ? entries.findLastIndex((e) => e.page <= page) : -1 };
+  });
   return (
     <div className="outline" data-scroll>
       {paper && (
@@ -60,15 +69,20 @@ export function OutlinePanel() {
           <button className="link" onClick={() => useUi.getState().show({ kind: 'details', paperId: paper.id })}>Edit details</button>
         </div>
       )}
-      {entries.map((e, i) => (
-        <button key={`${e.page}-${i}`} className={`outline-item ${removed.includes(e.page) ? 'is-removed' : ''}`} title={removed.includes(e.page) ? 'This page was removed from the canvas' : undefined} style={{ paddingLeft: 12 + (e.level - 1) * 14 }} aria-current={i === current ? 'true' : undefined}
-          onClick={() => { useWorkspace.getState().goToPage(e.page, { y: Math.max(1, e.y) }); if (isNarrow()) useUi.getState().toggleSide(false); }}>
-          <span>{e.title}</span><em>{e.page + 1}</em>
-        </button>
+      {parts.map((d) => (
+        <section key={d.id ?? 'paper'}>
+          {d.id !== null && <h3 className="outline-title"><button onClick={() => useWorkspace.getState().goToPage(d.start)}>{d.title}</button></h3>}
+          {d.entries.map((e, i) => (
+            <button key={`${e.page}-${i}`} className={`outline-item ${removed.includes(e.page) ? 'is-removed' : ''}`} title={removed.includes(e.page) ? 'This page was removed from the canvas' : undefined} style={{ paddingLeft: 12 + (e.level - 1) * 14 }} aria-current={i === d.current ? 'true' : undefined}
+              onClick={() => { useWorkspace.getState().goToPage(e.page, { y: Math.max(1, e.y) }); if (isNarrow()) useUi.getState().toggleSide(false); }}>
+              <span>{e.title}</span><em>{e.page - d.start + 1}</em>
+            </button>
+          ))}
+          {!d.entries.length && (d.reading
+            ? <p className="quiet">Reading the {d.id === null ? 'paper' : 'PDF'}…</p>
+            : <p className="quiet">No headings were found in this {d.id === null ? 'paper' : 'PDF'}. It has {d.count} {d.count === 1 ? 'page' : 'pages'}.</p>)}
+        </section>
       ))}
-      {!entries.length && (bookmarks === null || !text
-        ? <p className="quiet">Reading the paper…</p>
-        : <p className="quiet">No headings were found in this paper. It has {pages} pages.</p>)}
     </div>
   );
 }

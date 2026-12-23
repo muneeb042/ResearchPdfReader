@@ -1,10 +1,11 @@
-import { db } from '../db/database';
+import { db, type StoredAsset } from '../db/database';
 import { settings } from '../db/repository';
 import type { Annotation, ChatMessage, Collection, Folder, Id, Paper, Workspace } from '../model/types';
 import { exportMarkdown } from '../export/markdown';
 import { useLibrary } from '../store/library';
 import { useUi } from '../store/ui';
 import { useWorkspace } from '../store/workspace';
+import { addedLabel } from './naming';
 import { shell } from './shell';
 
 /** Everything about one paper, so its folder alone is enough to get it back. */
@@ -12,6 +13,8 @@ export interface PaperRecord {
   format: 'marginalia-paper'; version: 1;
   paper: Paper; text: string[]; workspaces: Workspace[]; annotations: Annotation[]; messages: ChatMessage[];
   folder?: Folder; collections: Collection[];
+  /** PDFs and pictures added to its canvases. `file` is their name in the folder. */
+  assets?: (Omit<StoredAsset, 'data'> & { file: string })[];
 }
 
 const WAIT = 1500;
@@ -19,6 +22,8 @@ const waiting = new Set<Id>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<void> = Promise.resolve();
 let onDisk = new Set<Id>();
+/** Added files known to be in each paper's folder. */
+const written = new Map<Id, Set<Id>>();
 let warned = false;
 
 export async function describePaper(id: Id): Promise<{ record: PaperRecord; notes: string } | null> {
@@ -31,12 +36,18 @@ export async function describePaper(id: Id): Promise<{ record: PaperRecord; note
     paper.folderId ? db.folders.get(paper.folderId) : undefined, db.collections.bulkGet(paper.collectionIds),
   ]);
   const notes = workspaces.map((w) => exportMarkdown({
-    paper: workspaces.length > 1 ? { ...paper, title: `${paper.title} (${w.name})` } : paper, workspace: w.name, text: null,
+    paper: workspaces.length > 1 ? { ...paper, title: `${paper.title} (${w.name})` } : paper, workspace: w.name, text: null, added: w.added,
     annotations: annotations.filter((a) => a.workspaceId === w.id),
   })).join('\n');
+  const used = new Set([...workspaces.flatMap((w) => (w.added ?? []).map((d) => d.id)), ...annotations.flatMap((a) => (a.type === 'image' ? [a.asset] : []))]);
+  const assets = (await db.assets.bulkGet([...used])).flatMap((a) => {
+    if (!a) return [];
+    const { data: _bytes, ...rest } = a;
+    return [{ ...rest, file: addedLabel(a.name, a.id, a.type) }];
+  });
   return {
     notes,
-    record: { format: 'marginalia-paper', version: 1, paper, text: text?.pages ?? [], workspaces, annotations, messages, ...(folder ? { folder } : {}), collections: collections.filter((c) => c !== undefined) },
+    record: { format: 'marginalia-paper', version: 1, paper, text: text?.pages ?? [], workspaces, annotations, messages, ...(folder ? { folder } : {}), ...(assets.length ? { assets } : {}), collections: collections.filter((c) => c !== undefined) },
   };
 }
 
@@ -48,8 +59,13 @@ async function writeAll(ids: Id[]) {
       const it = await describePaper(id);
       if (!it) continue;
       const pdf = onDisk.has(id) ? undefined : (await db.files.get(id))?.data;
-      await s.write(id, it.record.paper.title, { record: JSON.stringify(it.record), notes: it.notes, ...(pdf ? { pdf } : {}) });
+      const own = it.record.assets ?? [];
+      const fresh = own.filter((a) => !written.get(id)?.has(a.id));
+      const files = await Promise.all(fresh.map(async (a) => ({ name: a.file, data: (await db.assets.get(a.id))!.data })));
+      await s.write(id, it.record.paper.title, { added: { keep: own.map((a) => a.file), files }, record: JSON.stringify(it.record), notes: it.notes, ...(pdf ? { pdf } : {}) });
       onDisk.add(id);
+      // Files no longer used were deleted there, so they are written again if undo brings them back.
+      written.set(id, new Set(own.map((a) => a.id)));
     } catch (error) {
       console.error(error);
       if (!warned) useUi.getState().toast('The copy in your library folder could not be updated. Your work is still saved in the app.', { tone: 'error' });
@@ -90,6 +106,10 @@ export async function recoverFromFolder(): Promise<number> {
         await db.workspaces.bulkPut(r.workspaces);
         await db.annotations.bulkPut(r.annotations);
         await db.messages.bulkPut(r.messages);
+        for (const { file, ...a } of r.assets ?? []) {
+          const it = files.added?.find((f) => f.name === file);
+          if (it) await db.assets.put({ ...a, data: it.data });
+        }
         if (r.folder) await db.folders.put({ ...r.folder, parentId: null });
         await db.collections.bulkPut(r.collections);
       });

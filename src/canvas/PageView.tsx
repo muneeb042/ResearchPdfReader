@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { useWorkspace } from '../store/workspace';
+import { documents, useWorkspace } from '../store/workspace';
+import { capital, documentAt, pageName } from '../store/documents';
 import { useView } from '../store/view';
 import { useTools } from '../store/tools';
 import { X } from 'lucide-react';
@@ -22,6 +23,9 @@ export const PageView = memo(function PageView({ page }: { page: number }) {
   // Out of the way while writing, so a pen never lands on it.
   const removable = useTools((s) => s.tool === 'select' || s.tool === 'hand');
   const others = useWorkspace((s) => s.layout.order.length > 1);
+  const all = useWorkspace(documents);
+  const name = pageName(all, page);
+  const number = page - (documentAt(all, page)?.start ?? 0) + 1;
   const width = placed?.w, height = placed?.h;
 
   useEffect(() => {
@@ -99,12 +103,12 @@ export const PageView = memo(function PageView({ page }: { page: number }) {
     <div className="page" style={{ left: placed.x, top: placed.y, width: placed.w, height: placed.h }} data-page={page + 1}>
       <div ref={holder} className="page-holder" />
       {removable && others && (
-        <button data-interactive className="page-remove" title={`Remove page ${page + 1} from the canvas`} aria-label={`Remove page ${page + 1} from the canvas`} onClick={() => useWorkspace.getState().removePages([page])}><X /></button>
+        <button data-interactive className="page-remove" title={`Remove ${name} from the canvas`} aria-label={`Remove ${name} from the canvas`} onClick={() => useWorkspace.getState().removePages([page])}><X /></button>
       )}
-      {state === 'loading' && <span className="page-wait">{page + 1}</span>}
+      {state === 'loading' && <span className="page-wait">{number}</span>}
       {state === 'failed' && (
         <button data-interactive className="page-retry" onClick={() => { setState('loading'); setAttempt((n) => n + 1); }}>
-          Page {page + 1} could not be drawn. Try again
+          {capital(name)} could not be drawn. Try again
         </button>
       )}
     </div>

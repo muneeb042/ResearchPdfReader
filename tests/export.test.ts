@@ -93,7 +93,7 @@ describe('Markdown export', () => {
     expect(md).toContain('### 1 Section Number1');
     expect(md).toContain('p. 1: Key claim');
     expect(md).toMatch(/> quoted words\n\n\*\*Question\*\* \(p\. 1\)/);
-    expect(md).toContain('4 handwritten or drawn items are');
+    expect(md).toContain('4 drawings and pictures are');
   });
 });
 

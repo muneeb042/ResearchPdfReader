@@ -1,4 +1,4 @@
-import { db } from './database';
+import { db, type StoredAsset } from './database';
 import type { Annotation, Collection, Folder, Id, Paper, Workspace } from '../model/types';
 import { newId } from '../model/types';
 
@@ -23,11 +23,12 @@ export const papers = {
 
   /** Deletes a paper with its file, workspaces, annotations and chats. */
   async destroy(id: Id) {
-    await db.transaction('rw', [db.papers, db.files, db.texts, db.workspaces, db.annotations, db.messages], async () => {
+    await db.transaction('rw', [db.papers, db.files, db.texts, db.workspaces, db.annotations, db.messages, db.assets], async () => {
       const spaces = await db.workspaces.where({ paperId: id }).primaryKeys();
       await db.annotations.where('workspaceId').anyOf(spaces).delete();
       await db.messages.where('workspaceId').anyOf(spaces).delete();
       await db.workspaces.bulkDelete(spaces);
+      await db.assets.where({ paperId: id }).delete();
       await db.files.delete(id);
       await db.texts.delete(id);
       await db.papers.delete(id);
@@ -91,6 +92,24 @@ export const annotations = {
     await db.transaction('rw', db.annotations, async () => {
       if (remove.length) await db.annotations.bulkDelete(remove);
       if (put.length) await db.annotations.bulkPut(put);
+    });
+  },
+};
+
+const DAY = 86_400_000;
+
+export const assets = {
+  get: (id: Id) => db.assets.get(id),
+  put: (asset: StoredAsset) => db.assets.put(asset),
+  /** Deletes files nothing on the paper's canvases uses any more. Recent ones stay, since undo may still want them. */
+  async tidy(paperId: Id) {
+    await db.transaction('rw', [db.assets, db.workspaces, db.annotations], async () => {
+      const old = await db.assets.where({ paperId }).filter((a) => a.addedAt < Date.now() - DAY).primaryKeys();
+      if (!old.length) return;
+      const spaces = await db.workspaces.where({ paperId }).toArray();
+      const used = new Set(spaces.flatMap((w) => (w.added ?? []).map((d) => d.id)));
+      await db.annotations.where('workspaceId').anyOf(spaces.map((w) => w.id)).each((a) => { if (a.type === 'image') used.add(a.asset); });
+      await db.assets.bulkDelete(old.filter((id) => !used.has(id)));
     });
   },
 };

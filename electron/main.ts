@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, screen,
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
+import type { AddedFiles } from '../src/platform/shell.js';
 import { LibraryFolder, replace } from './folder.js';
 
 const SCHEME = 'marginalia';
@@ -54,7 +55,7 @@ const withId = (id: string) => { if (!isId(id)) throw new Error('Not a paper id.
 
 function connect() {
   handle('list', () => library.list());
-  handle('write', (id: string, title: string, files: { record: string; notes: string; pdf?: ArrayBuffer }) => library.write(withId(id), String(title), files));
+  handle('write', (id: string, title: string, files: { record: string; notes: string; pdf?: ArrayBuffer; added?: AddedFiles }) => library.write(withId(id), String(title), files));
   handle('read', (id: string) => library.read(withId(id)));
   handle('remove', (id: string) => library.remove(withId(id)));
   handle('showPdf', async (id: string) => {

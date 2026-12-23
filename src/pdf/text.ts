@@ -254,9 +254,9 @@ export function analysePaper(pages: PageText[]): PaperText {
   return { pages, bodySize, headings };
 }
 
-export async function extractPaperText(doc: PDFDocumentProxy, signal?: AbortSignal, onPage?: (page: PageText) => void): Promise<PaperText> {
+export async function extractPaperText(doc: PDFDocumentProxy, signal?: AbortSignal, onPage?: (page: PageText) => void, limit = Infinity): Promise<PaperText> {
   const pages: PageText[] = [];
-  for (let i = 0; i < doc.numPages; i++) {
+  for (let i = 0; i < Math.min(limit, doc.numPages); i++) {
     signal?.throwIfAborted();
     const page = await doc.getPage(i + 1);
     const content = await page.getTextContent();
@@ -265,6 +265,19 @@ export async function extractPaperText(doc: PDFDocumentProxy, signal?: AbortSign
     onPage?.(text);
   }
   return analysePaper(pages);
+}
+
+/** The same text with its pages counted from another index, for a PDF further along the canvas. */
+export function shiftText(paper: PaperText, start: number): PaperText {
+  const pages: PageText[] = [];
+  paper.pages.forEach((p) => { pages[p.page + start] = { ...p, page: p.page + start }; });
+  return { ...paper, pages, headings: paper.headings.map((h) => ({ ...h, page: h.page + start })) };
+}
+
+export function joinTexts(texts: PaperText[]): PaperText {
+  const pages: PageText[] = [];
+  for (const t of texts) t.pages.forEach((p) => { pages[p.page] = p; });
+  return { bodySize: texts[0]?.bodySize ?? 10, pages, headings: texts.flatMap((t) => t.headings) };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -375,7 +388,7 @@ const wordAt = (text: string, index: number) => {
 };
 
 /** Grows a range so both ends fall on the edges of the chosen unit. */
-export function expandRange(paper: PaperText, range: TextRange, unit: Granularity | 'word'): TextRange {
+export function expandRange(paper: PaperText, range: TextRange, unit: Granularity | 'word', firstPage = 0): TextRange {
   if (unit === 'text') return range;
   if (unit === 'section') {
     const before = (h: Heading, p: TextPosition) => h.page < p.page || (h.page === p.page && h.index <= p.index);
@@ -385,7 +398,7 @@ export function expandRange(paper: PaperText, range: TextRange, unit: Granularit
       i > at && !before(h, range.to) && h.level <= (startHeading?.level ?? Infinity));
     const last = paper.pages.at(-1);
     return {
-      from: startHeading ? { page: startHeading.page, index: startHeading.index } : { page: 0, index: 0 },
+      from: startHeading ? { page: startHeading.page, index: startHeading.index } : { page: firstPage, index: 0 },
       to: next ? { page: next.page, index: next.index } : { page: last?.page ?? 0, index: last?.text.length ?? 0 },
     };
   }

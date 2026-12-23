@@ -1,15 +1,15 @@
 import type { Annotation, Id, InkAnnotation, LineAnnotation, LineEnd, PagePoint, Point, Rect } from '../model/types';
 import { newId } from '../model/types';
-import { useWorkspace, visibleItems, followLinks, takeZ } from '../store/workspace';
+import { expandInDocument, useWorkspace, visibleItems, followLinks, takeZ } from '../store/workspace';
 import { useTools, fingerDraws, type Tool } from '../store/tools';
 import { useView } from '../store/view';
 import type { Change } from '../store/history';
-import { expandRange, hitText, orderRange, rangeQuads, rangeText, type Granularity, type TextPosition } from '../pdf/text';
+import { hitText, orderRange, type Granularity, type TextPosition } from '../pdf/text';
 import {
   eraseInk, hits, isBox, isMovable, lineWorld, reanchor, resize, topHit, translate, worldBounds,
 } from '../annotations/geometry';
 import { makeInk, makeLine, makeMarkup, makeMath, makeShape, makeText, noteAt, rectFrom } from '../annotations/create';
-import { nearestPage, pageAt, rowOf, toPage, toWorld, union, type PlacedPage } from './layout';
+import { groupOf, nearestPage, pageAt, rowOf, toPage, toWorld, union, type PlacedPage } from './layout';
 import { intersects, screenToWorld, zoomAt, type Viewport } from './viewport';
 import { HANDLES, handlePoint, type Handle } from './paint';
 import { useLive } from './live';
@@ -206,7 +206,7 @@ export class CanvasController {
     let bind: Annotation | null = null;
     for (const a of w.annotations.values()) {
       if (a.id === exclude || a.type === 'line' || a.type === 'ink') continue;
-      if ((a.type === 'markup' || a.type === 'note' || a.type === 'text' || a.type === 'math' || a.type === 'shape')
+      if ((a.type === 'markup' || a.type === 'note' || a.type === 'text' || a.type === 'math' || a.type === 'shape' || a.type === 'image')
         && hits(a, w.layout, world, this.slop(pointerType)) && (!bind || a.z > bind.z)) bind = a;
     }
     return bind ? { ...at, bind: bind.id } : at;
@@ -388,7 +388,7 @@ export class CanvasController {
         return;
       }
       case 'resize': {
-        const to = resizedRect(g.from, g.handle, world, e.shiftKey || g.items.some((a) => a.type === 'math') || (g.items.length > 1 || g.items[0]?.type === 'ink') && g.handle.length === 2, this.minimum(g.items));
+        const to = resizedRect(g.from, g.handle, world, e.shiftKey || g.items.some((a) => a.type === 'math' || a.type === 'image') || (g.items.length > 1 || g.items[0]?.type === 'ink') && g.handle.length === 2, this.minimum(g.items));
         this.preview(g.items.map((a) => {
           if (a.type === 'line') return resize(a, this.local(g.from, a.from.page), this.local(to, a.from.page));
           return resize(a, this.local(g.from, a.page), this.local(to, a.page));
@@ -431,11 +431,12 @@ export class CanvasController {
 
   private extendText(g: Extract<Gesture, { kind: 'text' }>, to: TextPosition) {
     const w = useWorkspace.getState();
-    if (!w.text) return;
+    // A selection stays in the PDF it began in.
+    if (!w.text || groupOf(w.layout, g.anchor.page) !== groupOf(w.layout, to.page)) return;
     const range = orderRange(g.anchor, to);
     const dragged = range.from.page !== range.to.page || range.from.index !== range.to.index;
     // A mark covers whole words, so a drag needn't start exactly between letters.
-    w.setTextRange(expandRange(w.text, range, g.mark && g.unit === 'text' && dragged ? 'word' : g.unit));
+    w.setTextRange(expandInDocument(range, g.mark && g.unit === 'text' && dragged ? 'word' : g.unit));
   }
 
   private local(r: Rect, page: number): Rect {
@@ -444,7 +445,7 @@ export class CanvasController {
   }
 
   private minimum(items: Annotation[]) {
-    return items.some((a) => a.type === 'note') ? { w: 90, h: 40 } : items.some((a) => a.type === 'text') ? { w: 40, h: 10 } : { w: 4, h: 4 };
+    return items.some((a) => a.type === 'note') ? { w: 90, h: 40 } : items.some((a) => a.type === 'text') ? { w: 40, h: 10 } : items.some((a) => a.type === 'image') ? { w: 16, h: 16 } : { w: 4, h: 4 };
   }
 
   /** Shows items as they would be after the drag, with tied line ends following. */
@@ -465,7 +466,7 @@ export class CanvasController {
     useLive.setState({ eraser: { at: world, radius } });
     let changed = false;
     for (const a of [...visibleItems({ annotations: w.annotations, drafts: g.drafts })]) {
-      if (a.type === 'note' || a.type === 'text' || a.type === 'math') continue;
+      if (a.type === 'note' || a.type === 'text' || a.type === 'math' || a.type === 'image') continue;
       if (a.type === 'ink' && !a.marker && mode === 'partial') {
         const at = toPage(w.layout, world, a.page);
         const pieces = at && hits(a, w.layout, world, radius) ? eraseInk(a, at, radius) : null;
@@ -546,9 +547,8 @@ export class CanvasController {
     const w = useWorkspace.getState();
     if (!g.mark || !w.text || !w.textSelection) return;
     const { kind, color } = useTools.getState().styles.markup;
-    const { range } = w.textSelection;
-    const quads = rangeQuads(w.text, range);
-    if (quads.length) w.commit([makeMarkup(quads, rangeText(w.text, range), kind, color)]);
+    const { quads, text } = w.textSelection;
+    w.commit([makeMarkup(quads, text, kind, color)]);
     w.setTextRange(null);
   }
 
@@ -677,7 +677,7 @@ export const handlesFor = (items: Annotation[]): readonly Handle[] => {
   if (items.length > 1) return ['nw', 'ne', 'se', 'sw'];
   const a = items[0];
   if (a?.type === 'text') return ['w', 'e'];
-  if (a?.type === 'math') return ['nw', 'ne', 'se', 'sw'];
+  if (a?.type === 'math' || a?.type === 'image') return ['nw', 'ne', 'se', 'sw'];
   return a && (isBox(a) || a.type === 'ink') ? HANDLES : [];
 };
 

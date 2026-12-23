@@ -1,4 +1,4 @@
-import type { PDFDocumentProxy, RenderTask } from './pdfjs';
+import type { PDFPageProxy, RenderTask } from './pdfjs';
 import type { Rect } from '../model/types';
 
 /** Larger bitmaps than this make phones and older laptops drop pages, so sharpness beyond it comes from a detail tile. */
@@ -27,7 +27,7 @@ export class RenderCancelled extends Error {}
 export class PageRenderer {
   private queue: Queued[] = [];
   private running = 0;
-  constructor(private doc: PDFDocumentProxy, private concurrency = 2) {}
+  constructor(private doc: { getPage(number: number): Promise<PDFPageProxy> }, private concurrency = 2) {}
 
   render(canvas: HTMLCanvasElement, job: RenderJob): { done: Promise<void>; cancel(): void } {
     let entry!: Queued;

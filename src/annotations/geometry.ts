@@ -2,7 +2,7 @@ import type { Annotation, BoxAnnotation, InkAnnotation, LineAnnotation, PagePoin
 import { nearestPage, toPage, toWorld, union, type Layout } from '../canvas/layout';
 
 export const isBox = (a: Annotation): a is BoxAnnotation =>
-  a.type === 'shape' || a.type === 'note' || a.type === 'text' || a.type === 'math';
+  a.type === 'shape' || a.type === 'note' || a.type === 'text' || a.type === 'math' || a.type === 'image';
 
 /** Everything but text markup, which belongs to the words under it. */
 export const isMovable = (a: Annotation) => a.type !== 'markup';
@@ -108,10 +108,10 @@ export function hits(a: Annotation, layout: Layout, p: Point, slop: number): boo
   return true;
 }
 
-/** Top-most item at a point. Markup sits under everything else. */
+/** Top-most item at a point. Markup sits under everything else, and pictures under what is written on them. */
 export function topHit(items: Iterable<Annotation>, layout: Layout, p: Point, slop: number): Annotation | null {
   let best: Annotation | null = null;
-  const rank = (a: Annotation) => (a.type === 'markup' ? 0 : a.type === 'ink' && a.marker ? 1 : 2) * 1e15 + a.z;
+  const rank = (a: Annotation) => (a.type === 'markup' ? 0 : a.type === 'image' ? 0.5 : a.type === 'ink' && a.marker ? 1 : 2) * 1e15 + a.z;
   for (const a of items) if ((!best || rank(a) > rank(best)) && hits(a, layout, p, slop)) best = a;
   return best;
 }

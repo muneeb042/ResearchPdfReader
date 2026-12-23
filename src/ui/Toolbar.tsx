@@ -1,6 +1,6 @@
-import { type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import {
-  BookOpen, Circle, Download, Eraser, FileText, Hand, Highlighter, MousePointer2, MoveUpRight, PanelLeft, PanelRight,
+  BookOpen, Circle, ClipboardPaste, FilePlus2, FileUp, Library, Download, Eraser, FileText, Hand, Highlighter, MousePointer2, MoveUpRight, PanelLeft, PanelRight,
   PenLine, Minus, Redo2, ScrollText, Sigma, Slash, Square, StickyNote, Strikethrough, TextSelect, Type, Underline, Undo2, Search, X, Plus as PlusIcon,
 } from 'lucide-react';
 import { useWorkspace } from '../store/workspace';
@@ -10,6 +10,8 @@ import {
   COLOR_NAMES, HIGHLIGHTS, INKS, MARKER_WIDTHS, PEN_WIDTHS, useTools, type FingerMode, type Tool, type ToolStyles,
 } from '../store/tools';
 import { NOTE_KINDS, type LayoutMode } from '../model/types';
+import { addFiles, pasteFromClipboard } from '../canvas/addToCanvas';
+import { Menu } from './Menu';
 import { WorkspaceMenu } from './WorkspaceMenu';
 
 const LAYOUTS: { mode: LayoutMode; label: string; icon: ReactNode }[] = [
@@ -93,6 +95,7 @@ export function Toolbar() {
       <div className="toolbar-group toolbar-end">
         {open && (
           <>
+            <AddMenu />
             <button className="icon" title="Find in the paper (Ctrl+F)" aria-label="Find in the paper" onClick={() => ui.setFind(true)}><Search /></button>
             <button className="icon" title="Export" aria-label="Export" onClick={() => ui.show({ kind: 'export' })}><Download /></button>
             <button className="icon" title="Side panel (])" aria-label="Side panel" aria-pressed={side} onClick={() => ui.toggleSide()}><PanelRight /></button>
@@ -100,6 +103,25 @@ export function Toolbar() {
         )}
       </div>
     </header>
+  );
+}
+
+/** Everything that can join the paper on its canvas. */
+function AddMenu() {
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <Menu label="Add to this canvas" align="right" button={<FilePlus2 />}>
+        <button role="menuitem" onClick={() => field.current?.click()}><FileUp />PDF or picture from this device</button>
+        <button role="menuitem" onClick={() => useUi.getState().show({ kind: 'add-paper' })}><Library />Paper from your library</button>
+        <button role="menuitem" onClick={() => void pasteFromClipboard()}><ClipboardPaste />Paste a picture or text</button>
+      </Menu>
+      <input ref={field} type="file" accept="application/pdf,.pdf,image/*" multiple hidden data-testid="add-files" onChange={(e) => {
+        const files = [...(e.target.files ?? [])];
+        e.target.value = '';
+        if (files.length) void addFiles(files);
+      }} />
+    </>
   );
 }
 

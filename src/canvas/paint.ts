@@ -1,7 +1,7 @@
 import { getStroke } from 'perfect-freehand';
 import type { Annotation, InkAnnotation, LineAnnotation, NoteAnnotation, PageRect, Point, Rect } from '../model/types';
 import { lineWorld, worldBounds } from '../annotations/geometry';
-import { toWorld, type Layout } from './layout';
+import { pageNumber, toWorld, type Layout } from './layout';
 import { intersects } from './viewport';
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -95,7 +95,7 @@ function paintLine(ctx: CanvasRenderingContext2D, a: LineAnnotation, layout: Lay
     ctx.font = '500 9px "IBM Plex Sans", sans-serif';
     ctx.textBaseline = 'middle';
     ctx.textAlign = end.x > other.x ? 'left' : 'right';
-    ctx.fillText(`p. ${l.stub + 1}`, end.x + (end.x > other.x ? 5 : -5), end.y);
+    ctx.fillText(`p. ${pageNumber(layout, l.stub)}`, end.x + (end.x > other.x ? 5 : -5), end.y);
   }
   ctx.restore();
 }

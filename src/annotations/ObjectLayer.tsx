@@ -1,14 +1,16 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { MathAnnotation, NoteAnnotation, TextAnnotation } from '../model/types';
+import type { ImageAnnotation, MathAnnotation, NoteAnnotation, TextAnnotation } from '../model/types';
 import { noteKind } from '../model/types';
 import { useWorkspace, visibleItems } from '../store/workspace';
+import { DocumentHeaders } from '../canvas/DocumentHeader';
+import { assets } from '../db/repository';
 import { useView } from '../store/view';
 import { RichText, texToHtml } from '../ui/RichText';
 import { NoteKindPicker } from './NoteKindPicker';
 
-type ObjectAnnotation = NoteAnnotation | TextAnnotation | MathAnnotation;
+type ObjectAnnotation = ImageAnnotation | NoteAnnotation | TextAnnotation | MathAnnotation;
 
-/** Notes, text boxes and formulas. They are real HTML, placed in the same world space as the pages. */
+/** Pictures, notes, text boxes and formulas. They are real HTML, placed in the same world space as the pages. */
 export function ObjectLayer() {
   const world = useRef<HTMLDivElement>(null);
   const annotations = useWorkspace((s) => s.annotations);
@@ -20,6 +22,7 @@ export function ObjectLayer() {
       if (!world.current) return;
       world.current.style.transform = `translate(${-v.x * v.zoom}px, ${-v.y * v.zoom}px) scale(${v.zoom})`;
       world.current.style.setProperty('--unzoom', String(1 / v.zoom));
+      world.current.style.setProperty('--zoom', String(v.zoom));
     };
     apply(useView.getState());
     let frame = 0;
@@ -29,22 +32,44 @@ export function ObjectLayer() {
   }, []);
 
   const items = useMemo(() => [...visibleItems({ annotations, drafts })]
-    .filter((a): a is ObjectAnnotation => a.type === 'note' || a.type === 'text' || a.type === 'math')
-    .sort((a, b) => a.z - b.z), [annotations, drafts]);
+    .filter((a): a is ObjectAnnotation => a.type === 'note' || a.type === 'text' || a.type === 'math' || a.type === 'image')
+    // Pictures lie under anything written on them.
+    .sort((a, b) => Number(b.type === 'image') - Number(a.type === 'image') || a.z - b.z), [annotations, drafts]);
 
   return (
     <div ref={world} className="world world-objects">
       {items.map((a) => {
         const page = layout.byPage.get(a.page);
         if (!page) return null;
-        const Item = a.type === 'note' ? Note : a.type === 'text' ? TextBox : Formula;
+        const Item = a.type === 'note' ? Note : a.type === 'text' ? TextBox : a.type === 'math' ? Formula : Picture;
         return <Item key={a.id} item={a as never} left={page.x + a.x} top={page.y + a.y} />;
       })}
+      <DocumentHeaders />
     </div>
   );
 }
 
 interface ItemProps<T> { item: T; left: number; top: number }
+
+const Picture = memo(function Picture({ item, left, top }: ItemProps<ImageAnnotation>) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let made = '';
+    let gone = false;
+    assets.get(item.asset).then((file) => {
+      if (gone) return;
+      if (!file) { setFailed(true); return; }
+      made = URL.createObjectURL(new Blob([file.data], { type: file.type }));
+      setUrl(made);
+    }, () => { if (!gone) setFailed(true); });
+    return () => { gone = true; if (made) URL.revokeObjectURL(made); };
+  }, [item.asset]);
+  const style = { left, top, width: item.w, height: item.h, opacity: item.opacity };
+  return url
+    ? <img className="picture" src={url} alt={item.name || 'Picture'} draggable={false} style={style} data-id={item.id} />
+    : <div className="picture is-waiting" style={style} data-id={item.id}>{failed && 'This picture is missing from storage.'}</div>;
+});
 
 const commitText = (item: NoteAnnotation | TextAnnotation, text: string) =>
   useWorkspace.getState().commit([{ ...(useWorkspace.getState().annotations.get(item.id) as typeof item ?? item), text }], `text:${item.id}`);

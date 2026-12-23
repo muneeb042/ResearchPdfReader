@@ -2,12 +2,12 @@ import { load } from './load';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import type { Paper } from '../model/types';
-import { files } from '../db/repository';
+import { assets, files } from '../db/repository';
+import { addFromLibrary } from '../canvas/addToCanvas';
+import { capital, groupsOf, namePages } from '../store/documents';
 import { useUi, type Dialog } from '../store/ui';
 import { useLibrary } from '../store/library';
 import { onCanvas, removedPages, useWorkspace } from '../store/workspace';
-import { shownPages } from '../canvas/layout';
-import { listPages } from './pageRanges';
 import { shell } from '../platform/shell';
 import { SHORTCUTS } from './keyboard';
 import { copyText, download, safeName } from './clipboard';
@@ -40,6 +40,7 @@ export function Dialogs() {
     case 'prompt': return <Prompt key={dialog.title} {...dialog} />;
     case 'shortcuts': return <Shortcuts />;
     case 'export': return <ExportDialog />;
+    case 'add-paper': return <AddPaperDialog />;
     case 'backup': return <BackupDialog />;
     case 'details': return <DetailsLoader id={dialog.paperId} />;
   }
@@ -93,10 +94,11 @@ function ExportDialog() {
   if (!session) return null;
   const paper = useLibrary.getState().papers.find((p) => p.id === session.paper.id) ?? session.paper;
 
+  const added = session.workspace.added ?? [];
   const leaveOut = without ? removed : [];
   const written = () => {
     const { annotations } = useWorkspace.getState();
-    const order = shownPages(paper.pages.length, leaveOut);
+    const order = groupsOf(paper, { removedPages: [...leaveOut], added: session.workspace.added ?? [] }, 'continuous', 0).flatMap((g) => g.order);
     return [...annotations.values()].filter((a) => onCanvas(a, order));
   };
 
@@ -105,8 +107,16 @@ function ExportDialog() {
     try {
       const data = await files.get(paper.id);
       if (!data) throw new Error('This paper’s file is missing from storage.');
+      const annotations = written();
+      const file = async (id: string, name: string) => {
+        const found = await assets.get(id);
+        if (!found) throw new Error(`The file of ${name} is missing from storage.`);
+        return found;
+      };
+      const extra = await Promise.all(added.map(async (d) => ({ ...d, data: (await file(d.id, `“${d.title}”`)).data })));
+      const pictures = new Map((await Promise.all([...new Set(annotations.flatMap((a) => (a.type === 'image' ? [a.asset] : [])))].map((id) => assets.get(id)))).flatMap((a) => (a ? [[a.id, a] as const] : [])));
       const { exportPdf } = await load(import('../export/pdf'));
-      const bytes = await exportPdf({ data, doc: session.doc, paper, annotations: written() }, { flatten: style === 'flat', margins, leaveOut });
+      const bytes = await exportPdf({ data, doc: session.source, paper, annotations, added: extra, pictures }, { flatten: style === 'flat', margins, leaveOut });
       await download(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), `${safeName(paper.title)} (annotated).pdf`);
       close();
     } catch (e) {
@@ -117,16 +127,17 @@ function ExportDialog() {
   const withMarkdown = (use: (text: string) => unknown) => markdown().then(use, (e: Error) => setError(e.message));
   const markdown = async () => {
     const { exportMarkdown } = await load(import('../export/markdown'));
-    return exportMarkdown({ paper, workspace: session.workspace.name, annotations: written(), text: useWorkspace.getState().text });
+    return exportMarkdown({ paper, workspace: session.workspace.name, annotations: written(), text: useWorkspace.getState().text, added });
   };
 
   return (
     <Modal title="Export">
       {removed.length > 0 && (
-        <label className="choice"><input type="checkbox" checked={without} onChange={(e) => setWithout(e.target.checked)} /><span>Leave out removed pages<small>{removed.length === 1 ? 'Page' : 'Pages'} {listPages(removed)}, with what is written there.</small></span></label>
+        <label className="choice"><input type="checkbox" checked={without} onChange={(e) => setWithout(e.target.checked)} /><span>Leave out removed pages<small>{capital(namePages(session.documents, removed))}, with what is written there.</small></span></label>
       )}
       <section className="export">
         <h3>Annotated PDF</h3>
+        {added.length > 0 && <p className="quiet">The pages of the PDFs you added follow the paper’s own.</p>}
         <label className="choice"><input type="radio" name="style" checked={style === 'editable'} onChange={() => setStyle('editable')} /><span>Editable annotations<small>Other PDF readers can select, change or hide them.</small></span></label>
         <label className="choice"><input type="radio" name="style" checked={style === 'flat'} onChange={() => setStyle('flat')} /><span>Flattened<small>Annotations become part of the page and look the same everywhere.</small></span></label>
         <label className="choice"><input type="checkbox" checked={margins} onChange={(e) => setMargins(e.target.checked)} /><span>Include notes beside the pages<small>Pages that have them are made wider.</small></span></label>
@@ -141,6 +152,27 @@ function ExportDialog() {
           <button className="button" onClick={() => void withMarkdown((text) => copyText(text, 'Notes copied'))}>Copy</button>
         </div>
       </section>
+    </Modal>
+  );
+}
+
+function AddPaperDialog() {
+  const here = useWorkspace((s) => s.session?.paper.id);
+  const papers = useLibrary((s) => s.papers);
+  const [query, setQuery] = useState('');
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = papers.filter((p) => !p.deletedAt && p.id !== here && words.every((w) => `${p.title} ${p.authors.join(' ')}`.toLowerCase().includes(w)));
+  return (
+    <Modal title="Add a paper from your library">
+      <form onSubmit={(e) => e.preventDefault()}>
+        <input className="field" type="search" placeholder="Title or author" aria-label="Title or author" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="paper-list">
+          {list.map((p) => (
+            <button type="button" key={p.id} onClick={() => { close(); void addFromLibrary(p); }}><span>{p.title}</span><small>{p.pages.length} {p.pages.length === 1 ? 'page' : 'pages'}</small></button>
+          ))}
+          {!list.length && <p className="quiet">{words.length ? 'No paper matches.' : 'There are no other papers in your library.'}</p>}
+        </div>
+      </form>
     </Modal>
   );
 }

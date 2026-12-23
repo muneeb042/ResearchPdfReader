@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { Annotation, NoteKind } from '../model/types';
 import { NOTE_KINDS, noteKind } from '../model/types';
-import { onCanvas, removedPages, useWorkspace } from '../store/workspace';
+import { documents, onCanvas, removedPages, useWorkspace } from '../store/workspace';
 import { isNarrow, useUi } from '../store/ui';
+import { capital, pageName } from '../store/documents';
 import { RichText } from '../ui/RichText';
 
 type Filter = 'all' | 'highlights' | NoteKind;
@@ -13,6 +14,7 @@ export function NotesPanel() {
   const selection = useWorkspace((s) => s.selection);
   const [filter, setFilter] = useState<Filter>('all');
   const removed = useWorkspace(removedPages);
+  const all = useWorkspace(documents);
   const everything = useMemo(() => [...annotations.values()]
     .filter((a) => a.type === 'markup' || a.type === 'note' || a.type === 'text' || a.type === 'math')
     .sort((a, b) => a.page - b.page || top(a) - top(b)), [annotations]);
@@ -50,7 +52,7 @@ export function NotesPanel() {
         <button className="link" onClick={() => useUi.getState().show({ kind: 'export' })}>Export</button>
       </div>
       {shown.map((a) => {
-        const heading = a.page !== page ? <h3 className="notes-page">Page {(page = a.page) + 1}</h3> : null;
+        const heading = a.page !== page ? <h3 className="notes-page">{capital(pageName(all, page = a.page))}</h3> : null;
         return (
           <div key={a.id}>
             {heading}

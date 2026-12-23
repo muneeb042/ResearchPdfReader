@@ -1,8 +1,9 @@
 import { Link2Off, LocateFixed, Trash2 } from 'lucide-react';
 import type { Annotation } from '../model/types';
 import { NOTE_KINDS, type NoteKind } from '../model/types';
-import { useWorkspace } from '../store/workspace';
+import { documents, useWorkspace } from '../store/workspace';
 import { COLOR_NAMES, HIGHLIGHTS, INKS } from '../store/tools';
+import { capital, pageName } from '../store/documents';
 import { setNoteKind } from './NoteKindPicker';
 
 const NAMES = (a: Annotation): string => {
@@ -14,6 +15,7 @@ const NAMES = (a: Annotation): string => {
     case 'note': return 'Note';
     case 'text': return 'Text box';
     case 'math': return 'Formula';
+    case 'image': return 'Picture';
   }
 };
 
@@ -21,6 +23,7 @@ const NAMES = (a: Annotation): string => {
 export function Inspector() {
   const selection = useWorkspace((s) => s.selection);
   const annotations = useWorkspace((s) => s.annotations);
+  const all = useWorkspace(documents);
   const items = [...selection].flatMap((id) => annotations.get(id) ?? []);
   const { commit, removeSelected, jumpTo } = useWorkspace.getState();
   const first = items[0];
@@ -30,7 +33,7 @@ export function Inspector() {
   const change = (fn: (a: Annotation) => Annotation) => commit(items.map(fn), key);
 
   const soft = items.every((a) => (a.type === 'markup' && a.kind === 'highlight') || (a.type === 'ink' && a.marker));
-  const colored = items.filter((a) => a.type !== 'note');
+  const colored = items.filter((a) => a.type !== 'note' && a.type !== 'image');
   const sized = items.filter((a) => a.type === 'text' || a.type === 'math');
   const wide = items.filter((a) => a.type === 'ink' || a.type === 'shape' || a.type === 'line');
   const maxWidth = items.some((a) => a.type === 'ink' && a.marker) ? 30 : 8;
@@ -39,7 +42,7 @@ export function Inspector() {
     <section className="inspector" aria-label="Selected item">
       <header>
         <h2>{one ? NAMES(one) : `${items.length} items`}</h2>
-        <span>{one ? `Page ${one.page + 1}` : ''}</span>
+        <span>{one ? capital(pageName(all, one.page)) : ''}</span>
         <button className="icon" aria-label="Delete" title="Delete" onClick={removeSelected}><Trash2 /></button>
       </header>
       {one?.type === 'markup' && (
@@ -54,7 +57,7 @@ export function Inspector() {
       {one?.type === 'note' && (one.anchor
         ? (
           <div className="row anchor-row">
-            <button className="link" onClick={() => jumpTo([{ page: one.anchor!.page, x: one.anchor!.x - 30, y: one.anchor!.y - 8, w: 60, h: 16 }])}><LocateFixed />Linked to page {one.anchor.page + 1}</button>
+            <button className="link" onClick={() => jumpTo([{ page: one.anchor!.page, x: one.anchor!.x - 30, y: one.anchor!.y - 8, w: 60, h: 16 }])}><LocateFixed />Linked to {pageName(all, one.anchor.page)}</button>
             <button className="icon" title="Unlink" aria-label="Unlink from the passage" onClick={() => { const { anchor: _drop, ...free } = one; commit([free]); }}><Link2Off /></button>
           </div>
         )
@@ -77,7 +80,7 @@ export function Inspector() {
           <output>{Math.round((sized[0] as { size: number }).size)}</output>
         </label>
       )}
-      {colored.some((a) => a.type !== 'text' && a.type !== 'math') && (
+      {items.some((a) => a.type !== 'text' && a.type !== 'math' && a.type !== 'note') && (
         <label className="slider">Opacity
           <input type="range" min={0.1} max={1} step={0.05} value={first.opacity} onChange={(e) => change((a) => (a.type === 'note' ? a : { ...a, opacity: Number(e.target.value) }))} />
           <output>{Math.round(first.opacity * 100)}%</output>

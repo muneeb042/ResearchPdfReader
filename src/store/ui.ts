@@ -6,6 +6,7 @@ export type SideTab = 'notes' | 'outline';
 export type Dialog =
   | { kind: 'details'; paperId: Id }
   | { kind: 'export' }
+  | { kind: 'add-paper' }
   | { kind: 'shortcuts' }
   | { kind: 'backup' }
   | { kind: 'confirm'; title: string; body: string; action: string; danger?: boolean; run(): void | Promise<void> }

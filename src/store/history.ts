@@ -1,10 +1,10 @@
 import type { Annotation, Id } from '../model/types';
+import type { CanvasPages } from './documents';
 
 export interface Change { before: Annotation | null; after: Annotation | null }
-/** Which pages were off the canvas before and after a step. */
-export interface PageChange { before: number[]; after: number[] }
+export interface PageChange { before: CanvasPages; after: CanvasPages }
 export interface Entry { changes: Map<Id, Change>; pages?: PageChange; key?: string; at: number }
-export interface Step { values: [Id, Annotation | null][]; removedPages?: number[] }
+export interface Step { values: [Id, Annotation | null][]; canvas?: CanvasPages }
 
 const LIMIT = 400;
 
@@ -31,9 +31,10 @@ export class History {
     this.add({ changes: new Map(changes), at: now, ...(key ? { key } : {}) });
   }
 
-  recordPages(pages: PageChange) {
+  /** A change to the pages on the canvas, with any items that come or go with them. */
+  recordPages(pages: PageChange, changes: Map<Id, Change> = new Map()) {
     this.undone = [];
-    this.add({ changes: new Map(), pages, at: Date.now() });
+    this.add({ changes: new Map(changes), pages, at: Date.now() });
   }
 
   private add(entry: Entry) {
@@ -45,7 +46,7 @@ export class History {
     const entry = this.done.pop();
     if (!entry) return null;
     this.undone.push(entry);
-    return { values: [...entry.changes].map(([id, c]) => [id, c.before]), ...(entry.pages ? { removedPages: entry.pages.before } : {}) };
+    return { values: [...entry.changes].map(([id, c]) => [id, c.before]), ...(entry.pages ? { canvas: entry.pages.before } : {}) };
   }
 
   redo(): Step | null {
@@ -53,7 +54,7 @@ export class History {
     if (!entry) return null;
     delete entry.key;
     this.done.push(entry);
-    return { values: [...entry.changes].map(([id, c]) => [id, c.after]), ...(entry.pages ? { removedPages: entry.pages.after } : {}) };
+    return { values: [...entry.changes].map(([id, c]) => [id, c.after]), ...(entry.pages ? { canvas: entry.pages.after } : {}) };
   }
 
   /** Forgets an item entirely, as when an empty text box is abandoned. */

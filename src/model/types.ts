@@ -92,6 +92,13 @@ export interface MathAnnotation extends AnnotationBase, Rect {
   size: number;
 }
 
+/** A picture. Its bytes are stored once, however many copies are on the canvas. */
+export interface ImageAnnotation extends AnnotationBase, Rect {
+  type: 'image';
+  asset: Id;
+  name: string;
+}
+
 export type Annotation =
   | InkAnnotation
   | MarkupAnnotation
@@ -99,9 +106,10 @@ export type Annotation =
   | LineAnnotation
   | NoteAnnotation
   | TextAnnotation
-  | MathAnnotation;
+  | MathAnnotation
+  | ImageAnnotation;
 
-export type BoxAnnotation = ShapeAnnotation | NoteAnnotation | TextAnnotation | MathAnnotation;
+export type BoxAnnotation = ShapeAnnotation | NoteAnnotation | TextAnnotation | MathAnnotation | ImageAnnotation;
 
 export type PaperStatus = 'unread' | 'reading' | 'finished';
 
@@ -137,6 +145,21 @@ export interface Collection { id: Id; name: string; createdAt: number }
 /** Viewport remembered relative to a page so it survives window resizes and layout changes. */
 export interface SavedView { page: number; x: number; y: number; zoom: number }
 
+/** Where an added PDF sits, seen from the paper. */
+export type Placement = 'right' | 'left' | 'below';
+
+/** A PDF added to a paper's canvas. Its id is also that of its stored file. */
+export interface AddedPdf {
+  id: Id;
+  title: string;
+  /** Index of its first page. Indices run on after the paper's own pages and are never reused. */
+  start: number;
+  pages: Size[];
+  place: Placement;
+  /** How far it was dragged from its place, for each view on its own. */
+  by?: Partial<Record<LayoutMode, Point>>;
+}
+
 export interface Workspace {
   id: Id;
   paperId: Id;
@@ -148,6 +171,12 @@ export interface Workspace {
   gutters?: [number, number][];
   /** Pages taken off this canvas, by index. The PDF and what was written on them are kept. */
   removedPages?: number[];
+  /** Other PDFs on this canvas, in the order they were added. */
+  added?: AddedPdf[];
+  /** First page index no PDF has used yet. */
+  nextPage?: number;
+  /** The page last looked at in each PDF, for single-page view. */
+  seen?: number[];
   createdAt: number;
 }
 

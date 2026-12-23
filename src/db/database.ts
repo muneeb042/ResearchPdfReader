@@ -2,6 +2,8 @@ import Dexie, { type Table } from 'dexie';
 import type { Annotation, ChatMessage, Collection, Folder, Id, Paper, Workspace } from '../model/types';
 
 export interface StoredFile { paperId: Id; data: ArrayBuffer }
+/** A PDF or picture added to a canvas. It belongs to the paper whose canvas it is on. */
+export interface StoredAsset { id: Id; paperId: Id; name: string; type: string; data: ArrayBuffer; addedAt: number }
 /** Plain text by page, kept so search can use papers that are not open. */
 export interface StoredText { paperId: Id; pages: string[] }
 export interface Setting { key: string; value: unknown }
@@ -16,6 +18,7 @@ export class PaperDatabase extends Dexie {
   workspaces!: Table<Workspace, Id>;
   annotations!: Table<Annotation, Id>;
   messages!: Table<ChatMessage, Id>;
+  assets!: Table<StoredAsset, Id>;
   settings!: Table<Setting, string>;
 
   constructor(name = 'paper-workspace') {
@@ -31,6 +34,8 @@ export class PaperDatabase extends Dexie {
       messages: 'id, workspaceId, createdAt',
       settings: 'key',
     });
+    // From version 1.2: other PDFs and pictures on a paper's canvas.
+    this.version(2).stores({ assets: 'id, paperId' });
   }
 }
 

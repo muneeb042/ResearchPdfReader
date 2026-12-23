@@ -1,13 +1,16 @@
-import type { Annotation, Paper } from '../model/types';
+import type { AddedPdf, Annotation, Paper } from '../model/types';
 import { noteKind } from '../model/types';
 import type { PaperText } from '../pdf/text';
+import { documentAt, documentsOf } from '../store/documents';
 
 const quote = (s: string) => s.split('\n').map((l) => `> ${l}`.trimEnd()).join('\n');
 
 /** Notes as Markdown, in reading order, under the headings of the sections they belong to. */
 export function exportMarkdown(input: {
-  paper: Paper; workspace: string; annotations: Annotation[]; text: PaperText | null;
+  paper: Paper; workspace: string; annotations: Annotation[]; text: PaperText | null; added?: AddedPdf[];
 }): string {
+  const documents = documentsOf(input.paper, input.added);
+  const p = (page: number) => page - documentAt(documents, page).start + 1;
   const { paper, annotations, text } = input;
   const out: string[] = [`# ${paper.title}`, ''];
   const facts = [
@@ -24,32 +27,34 @@ export function exportMarkdown(input: {
     switch (a.type) {
       case 'markup': {
         const verb = { highlight: '', underline: ' (underlined)', strike: ' (struck through)' }[a.kind];
-        entries.push({ page: a.page, y: a.quads[0]?.y ?? 0, lines: [quote(a.text), '', `p. ${a.page + 1}${verb}${a.comment ? `: ${a.comment}` : ''}`] });
+        entries.push({ page: a.page, y: a.quads[0]?.y ?? 0, lines: [quote(a.text), '', `p. ${p(a.page)}${verb}${a.comment ? `: ${a.comment}` : ''}`] });
         break;
       }
       case 'note':
         if (!a.text.trim()) break;
         entries.push({
           page: a.anchor?.page ?? a.page, y: a.anchor?.y ?? a.y,
-          lines: [...(a.anchor?.quote ? [quote(a.anchor.quote), ''] : []), `**${noteKind(a.kind).label}** (p. ${(a.anchor?.page ?? a.page) + 1}): ${a.text.trim()}`],
+          lines: [...(a.anchor?.quote ? [quote(a.anchor.quote), ''] : []), `**${noteKind(a.kind).label}** (p. ${p(a.anchor?.page ?? a.page)}): ${a.text.trim()}`],
         });
         break;
-      case 'text': if (a.text.trim()) entries.push({ page: a.page, y: a.y, lines: [`${a.text.trim()} (p. ${a.page + 1})`] }); break;
-      case 'math': if (a.latex.trim()) entries.push({ page: a.page, y: a.y, lines: ['$$', a.latex.trim(), '$$', '', `p. ${a.page + 1}`] }); break;
+      case 'text': if (a.text.trim()) entries.push({ page: a.page, y: a.y, lines: [`${a.text.trim()} (p. ${p(a.page)})`] }); break;
+      case 'math': if (a.latex.trim()) entries.push({ page: a.page, y: a.y, lines: ['$$', a.latex.trim(), '$$', '', `p. ${p(a.page)}`] }); break;
       default: drawings++;
     }
   }
   entries.sort((a, b) => a.page - b.page || a.y - b.y);
 
-  if (entries.length) out.push('## Notes', '');
+  let document = null;
   let section = '';
   for (const e of entries) {
-    const at = text?.headings.findLast((h) => h.page < e.page || (h.page === e.page && h.y <= e.y + 2))?.title ?? '';
+    const d = documentAt(documents, e.page);
+    if (d !== document) { out.push(d.id === null ? '## Notes' : `## Notes on ${d.title}`, ''); document = d; section = ''; }
+    const at = text?.headings.filter((h) => h.page >= d.start).findLast((h) => h.page < e.page || (h.page === e.page && h.y <= e.y + 2))?.title ?? '';
     if (at && at !== section) { out.push(`### ${at}`, ''); section = at; }
     out.push(...e.lines, '');
   }
   if (!entries.length) out.push('No written notes yet.', '');
-  if (drawings) out.push(`_${drawings} handwritten or drawn ${drawings === 1 ? 'item is' : 'items are'} in the annotated PDF export._`, '');
+  if (drawings) out.push(`_${drawings} ${drawings === 1 ? 'drawing or picture is' : 'drawings and pictures are'} in the annotated PDF export._`, '');
 
   return `${out.join('\n').trimEnd()}\n`;
 }

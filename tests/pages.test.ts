@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { samplePaper, toBuffer } from './setup';
 import type { Annotation, Id } from '../src/model/types';
-import { computeLayout, rowOf, shownPages } from '../src/canvas/layout';
+import { computeLayout, mainGroup, rowOf, shownPages } from '../src/canvas/layout';
 import { spreadGutters } from '../src/annotations/geometry';
 import { db } from '../src/db/database';
 import { exportPdf } from '../src/export/pdf';
@@ -15,17 +15,18 @@ import { listPages, parsePages } from '../src/ui/pageRanges';
 import { turn } from '../src/ui/keyboard';
 
 const w = () => useWorkspace.getState();
+const left = (order: number[]) => [mainGroup(order, 5, 1)];
 const sizes = Array.from({ length: 5 }, () => ({ w: 600, h: 800 }));
 const note = (id: string, page: number, x = 640): Annotation => ({ id, workspaceId: w().session!.workspace.id, type: 'note', kind: 'note', page, z: 1, x, y: 40, w: 190, h: 80, color: '#fff', opacity: 1, text: id, createdAt: 1, updatedAt: 1 });
 
 describe('laying out what is left', () => {
   it('closes the gap in every view', () => {
     const order = shownPages(5, [1, 2]);
-    expect(computeLayout(sizes, 'continuous', 0, undefined, order).placed.map((p) => [p.page, p.y])).toEqual([[0, 0], [3, 844], [4, 1688]]);
-    const spread = computeLayout(sizes, 'double', 0, undefined, order);
+    expect(computeLayout(sizes, 'continuous', 0, undefined, left(order)).placed.map((p) => [p.page, p.y])).toEqual([[0, 0], [3, 844], [4, 1688]]);
+    const spread = computeLayout(sizes, 'double', 0, undefined, left(order));
     expect([0, 3, 4].map((p) => rowOf(spread, p))).toEqual([[0, 3], [0, 3], [4]]);
     expect(spread.byPage.get(3)!.x).toBeGreaterThan(0);
-    expect(computeLayout(sizes, 'single', 1, undefined, order).placed).toEqual([]);
+    expect(computeLayout(sizes, 'single', 1, undefined, left(order)).placed).toEqual([]);
   });
   it('never leaves an empty canvas, whatever was saved', () => {
     expect(shownPages(2, [0, 1])).toEqual([0, 1]);

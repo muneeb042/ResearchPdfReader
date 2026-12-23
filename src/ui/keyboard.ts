@@ -7,8 +7,8 @@ import { useView } from '../store/view';
 import { useFind } from '../pdf/find';
 import { markSelection, noteOnSelection } from '../annotations/create';
 import { copyText } from './clipboard';
-import type { Annotation } from '../model/types';
-import { rowOf } from '../canvas/layout';
+import { groupOf, rowOf } from '../canvas/layout';
+import { copyItems, paste } from '../canvas/addToCanvas';
 import { isMovable } from '../annotations/geometry';
 
 export const TOOL_KEYS: Record<string, Tool> = {
@@ -22,7 +22,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
   ] },
   { group: 'With text selected', keys: [['L', 'Highlight'], ['U', 'Underline'], ['K', 'Strike through'], ['N', 'Note beside it'], ['Ctrl C', 'Copy']] },
   { group: 'Editing', keys: [
-    ['Ctrl Z', 'Undo'], ['Ctrl Shift Z', 'Redo'], ['Ctrl D', 'Duplicate'], ['Ctrl A', 'Select everything on this page'], ['Delete', 'Delete'], ['Arrows', 'Nudge the selection'], ['Shift', 'Straight lines, square shapes'],
+    ['Ctrl Z', 'Undo'], ['Ctrl Shift Z', 'Redo'], ['Ctrl D', 'Duplicate'], ['Ctrl C  Ctrl V', 'Copy, and paste items, pictures or text'], ['Ctrl A', 'Select everything on this page'], ['Delete', 'Delete'], ['Arrows', 'Nudge the selection'], ['Shift', 'Straight lines, square shapes'],
   ] },
   { group: 'Moving around', keys: [
     ['Space', 'Hold to pan'], ['Ctrl wheel', 'Zoom'], ['+  −', 'Zoom in or out'], ['0', 'Actual size'], ['1', 'Fit page'], ['2', 'Fit width'],
@@ -33,9 +33,6 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
 
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-
-/** Copied items themselves, so pasting works after the originals are cut. */
-let clipboard: Annotation[] = [];
 
 /** Keyboard control. Returns true when the key was used. */
 export function handleKey(e: KeyboardEvent, controller: CanvasController): boolean {
@@ -62,16 +59,9 @@ export function handleKey(e: KeyboardEvent, controller: CanvasController): boole
       case 'c': case 'x':
         if (w.textSelection) { void copyText(w.textSelection.text); return true; }
         if (!w.selection.size) return false;
-        clipboard = [...w.selection].flatMap((id) => w.annotations.get(id) ?? []).filter(isMovable);
+        copyItems([...w.selection].flatMap((id) => w.annotations.get(id) ?? []).filter(isMovable));
         if (key === 'x') w.removeSelected();
         return true;
-      case 'v': {
-        if (!clipboard.length || !w.session) return false;
-        w.paste(clipboard);
-        const pasted = useWorkspace.getState();
-        clipboard = [...pasted.selection].flatMap((id) => pasted.annotations.get(id) ?? []);
-        return true;
-      }
       case '=': case '+': w.zoomTo(useView.getState().zoom * 1.2); return true;
       case '-': w.zoomTo(useView.getState().zoom / 1.2); return true;
       case '0': w.zoomTo(1); return true;
@@ -121,8 +111,8 @@ export function handleKey(e: KeyboardEvent, controller: CanvasController): boole
     case 'arrowdown': if (!controller.nudge(0, step)) pan(0, 60); return true;
     case 'pageup': w.goToPage(turn(-1)); return true;
     case 'pagedown': w.goToPage(turn(1)); return true;
-    case 'home': w.goToPage(w.layout.order[0]!); return true;
-    case 'end': w.goToPage(w.layout.order.at(-1)!); return true;
+    case 'home': w.goToPage(ownPages(w)[0]!); return true;
+    case 'end': w.goToPage(ownPages(w).at(-1)!); return true;
     case '+': case '=': w.zoomTo(v.zoom * 1.2); return true;
     case '-': w.zoomTo(v.zoom / 1.2); return true;
     case '0': w.zoomTo(1); return true;
@@ -134,14 +124,17 @@ export function handleKey(e: KeyboardEvent, controller: CanvasController): boole
   return false;
 }
 
+const ownPages = ({ layout, page }: Pick<ReturnType<typeof useWorkspace.getState>, 'layout' | 'page'>) => groupOf(layout, page)?.order ?? layout.order;
+
 /** Page to show when turning by one page, or by one spread in two-page view. */
 export function turn(by: 1 | -1): number {
   const { layout, page } = useWorkspace.getState();
-  const last = layout.order.length - 1;
-  const at = layout.order.indexOf(page);
+  const order = groupOf(layout, page)?.order ?? layout.order;
+  const last = order.length - 1;
+  const at = order.indexOf(page);
   const next = layout.mode === 'double' ? at - (at % 2) + by * 2 : at + by;
   // At either end there is nowhere to turn to.
-  return next < 0 || next > last ? page : layout.order[next]!;
+  return next < 0 || next > last ? page : order[next]!;
 }
 
 export function useKeyboard(controller: CanvasController) {
@@ -152,11 +145,18 @@ export function useKeyboard(controller: CanvasController) {
       if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLElement && e.target.closest('button, a')) return;
       if (handleKey(e, controller)) e.preventDefault();
     };
+    // The paste event carries pictures and files, which a key press doesn't.
+    const pasted = (e: ClipboardEvent) => {
+      if (typing(e.target) || useUi.getState().dialog || !useWorkspace.getState().session) return;
+      e.preventDefault();
+      void paste({ files: [...(e.clipboardData?.files ?? [])], text: e.clipboardData?.getData('text/plain') ?? '' });
+    };
+    window.addEventListener('paste', pasted);
     const up = (e: KeyboardEvent) => { if (e.key === ' ') controller.setSpace(false); };
     const blur = () => controller.setSpace(false);
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', blur);
-    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
+    return () => { window.removeEventListener('paste', pasted); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
   }, [controller]);
 }
