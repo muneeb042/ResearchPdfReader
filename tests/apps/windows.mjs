@@ -94,11 +94,13 @@ assert.ok(Math.abs(moved.x - beside.x - 60) < 4 && Math.abs(moved.y - beside.y -
 
 step('paste a picture and some text');
 await app.evaluate(({ clipboard, ClipboardItem, nativeImage }) => {
-  const png = nativeImage.createFromBitmap(Buffer.alloc(200 * 100 * 4, 160), { width: 200, height: 100 }).toPNG();
+  const png = nativeImage.createFromBitmap(Buffer.alloc(200 * 100 * 4, Buffer.from([60, 90, 200, 255])), { width: 200, height: 100 }).toPNG();
   return clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
 });
 await page.keyboard.press('Control+v');
 await page.locator('img.picture').waitFor();
+assert.equal(await page.locator('img.picture').evaluate((el) => el.decode().then(() => el.naturalWidth)), 200);
+await page.screenshot({ path: join(shots, 'windows-picture.png') });
 await app.evaluate(({ clipboard }) => clipboard.writeText('Pasted from a web page'));
 await page.keyboard.press('Control+v');
 await page.locator('.note', { hasText: 'Pasted from a web page' }).waitFor();
